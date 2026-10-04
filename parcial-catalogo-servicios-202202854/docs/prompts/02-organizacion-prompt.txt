@@ -1,0 +1,25 @@
+# Prompt 02: CRUD Organización (2026-10-04)
+
+**Objetivo:** Implementar CRUD para Empresa, Área, Departamento, Sección, Puesto, Usuario (admin).
+
+**Contexto previo:** Auth completada (paso 4), BD con tablas de jerarquía.
+
+**Instrucciones:**
+1. Crear repositories para cada entidad: findAll, findById, create, update + helpers (countDependencies, getAncestors).
+2. Crear service organizationService.js con validaciones:
+   - Padre existe y está activo antes de crear hijo.
+   - Código único dentro de padre.
+   - No desactivar si hay dependencias activas (contar).
+3. Crear routes GET/POST/PUT para cada entidad (/admin/{entidad}, /admin/{entidad}/:id).
+4. Crear userAdminRepository y actualizar service para usuarios (solo admin puede CRUD).
+5. Documentar política de baja lógica en docs/POLITICA_BAJA.md.
+
+**Salida esperada:**
+- src/repositories/{organization,userAdmin}Repository.js
+- src/services/organizationService.js
+- src/routes/organization.js
+- docs/POLITICA_BAJA.md
+- Poder crear jerarquía completa y consultarla sin hashes de usuario.
+
+**Herramienta/Modelo:** Claude (chat web).
+**Criterio de aceptación:** Pruebas P04-P05 pasan.

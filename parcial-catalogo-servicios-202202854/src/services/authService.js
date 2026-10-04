@@ -1,0 +1,66 @@
+const bcrypt = require('bcryptjs');
+const jwt = require('jsonwebtoken');
+const userRepository = require('../repositories/userRepository');
+
+const BCRYPT_ROUNDS = 10;
+const JWT_SECRET = process.env.JWT_SECRET || 'cambiar_en_produccion_key_secreta_larga';
+const JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN || '1h';
+
+class AuthService {
+  async hashPassword(password) {
+    return bcrypt.hash(password, BCRYPT_ROUNDS);
+  }
+
+  async comparePassword(password, hash) {
+    return bcrypt.compare(password, hash);
+  }
+
+  generateToken(userId, login, rol) {
+    return jwt.sign(
+      { id: userId, login, rol },
+      JWT_SECRET,
+      { expiresIn: JWT_EXPIRES_IN }
+    );
+  }
+
+  verifyToken(token) {
+    try {
+      return jwt.verify(token, JWT_SECRET);
+    } catch (err) {
+      return null;
+    }
+  }
+
+  async login(loginOrEmail, password) {
+    const user = await userRepository.findByLoginOrEmail(loginOrEmail);
+    
+    if (!user) {
+      return { error: 'Credenciales inválidas', status: 401 };
+    }
+
+    if (user.estado !== 'activo') {
+      return { error: 'Credenciales inválidas', status: 401 };
+    }
+
+    const isValid = await this.comparePassword(password, user.password_hash);
+    if (!isValid) {
+      return { error: 'Credenciales inválidas', status: 401 };
+    }
+
+    const token = this.generateToken(user.id, user.login, user.rol);
+    return { token, expiresIn: JWT_EXPIRES_IN };
+  }
+
+  async register(nombre, login, email, password, rol = 'consulta') {
+    const existing = await userRepository.findByLoginOrEmail(login);
+    if (existing) {
+      return { error: 'Usuario o correo ya existe', status: 400 };
+    }
+
+    const hash = await this.hashPassword(password);
+    const user = await userRepository.create(nombre, login, email, hash, rol);
+    return { user };
+  }
+}
+
+module.exports = new AuthService();

@@ -1,0 +1,24 @@
+# Prompt 01: Diseño de Autenticación (2026-10-04)
+
+**Objetivo:** Especificar endpoints, middleware y script de auth para paso 4.
+
+**Contexto previo:** BD con tabla usuario, tabla sesion, migraciones SQL 000-003.
+
+**Instrucciones:**
+1. Implementa POST /auth/login (usuario o email + contraseña → token JWT).
+2. Implementa middleware authMiddleware (verifica token en Authorization: Bearer).
+3. Implementa middleware authorize(roles) (rechaza insuficiente rol).
+4. Implementa script createDemoAccounts.js (crea 2 cuentas: admin, consultor).
+5. Usa bcryptjs con salt ≥10 y JWT con exp ≤ 1h.
+6. Mensajes 401 genéricos; no revelar si usuario existe.
+
+**Salida esperada:**
+- src/services/authService.js (hash, compare, token)
+- src/middleware/auth.js (verificar JWT)
+- src/middleware/authorize.js (roles)
+- src/routes/auth.js (endpoints)
+- scripts/createDemoAccounts.js (demo)
+- docs/DEMO_ACCOUNTS.md (referencia)
+
+**Herramienta/Modelo:** Claude (chat web).
+**Criterio de aceptación:** Pruebas P01-P03 pasan.

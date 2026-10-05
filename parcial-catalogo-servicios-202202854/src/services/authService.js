@@ -1,6 +1,7 @@
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const userRepository = require('../repositories/userRepository');
+const pool = require('../config/database');
 
 const BCRYPT_ROUNDS = 10;
 const JWT_SECRET = process.env.JWT_SECRET || 'cambiar_en_produccion_key_secreta_larga';
@@ -48,7 +49,26 @@ class AuthService {
     }
 
     const token = this.generateToken(user.id, user.login, user.rol);
+    const claims = jwt.decode(token);
+    await pool.query(
+      'INSERT INTO sesion (usuario_id, token, expira, revocada) VALUES ($1, $2, to_timestamp($3), false)',
+      [user.id, token, claims.exp]
+    );
     return { token, expiresIn: JWT_EXPIRES_IN };
+  }
+
+  async isSessionValid(token, userId) {
+    const result = await pool.query(`SELECT 1
+      FROM sesion s JOIN usuario u ON u.id = s.usuario_id
+      WHERE s.token = $1 AND s.usuario_id = $2 AND s.revocada = false
+        AND s.expira > now() AND u.estado = 'activo'`, [token, userId]);
+    return result.rowCount > 0;
+  }
+
+  async logout(token) {
+    const result = await pool.query(`UPDATE sesion SET revocada = true
+      WHERE token = $1 AND revocada = false RETURNING id`, [token]);
+    return result.rowCount > 0;
   }
 
   async register(nombre, login, email, password, rol = 'consulta') {

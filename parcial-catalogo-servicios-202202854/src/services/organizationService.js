@@ -100,6 +100,32 @@ class OrganizationService {
     return { data: updated };
   }
 
+  async createDepartamento(areaId, codigo, nombre) {
+    const area = await orgRepo.findAreaById(areaId);
+    if (!area) return { error: 'Área no encontrada', status: 404 };
+    if (area.estado !== 'activo') return { error: 'No se puede asociar a área inactiva', status: 400 };
+    try {
+      return { data: await orgRepo.createDepartamento(areaId, codigo, nombre) };
+    } catch (err) {
+      if (err.code === '23505') return { error: 'Código de departamento ya existe en esta área', status: 400 };
+      throw err;
+    }
+  }
+
+  async createSeccion(departamentoId, codigo, nombre) {
+    const departamento = await orgRepo.findDepartamentoById(departamentoId);
+    if (!departamento) return { error: 'Departamento no encontrado', status: 404 };
+    if (departamento.estado !== 'activo') {
+      return { error: 'No se puede asociar a departamento inactivo', status: 400 };
+    }
+    try {
+      return { data: await orgRepo.createSeccion(departamentoId, codigo, nombre) };
+    } catch (err) {
+      if (err.code === '23505') return { error: 'Código de sección ya existe en este departamento', status: 400 };
+      throw err;
+    }
+  }
+
   // DEPARTAMENTO, SECCIÓN, PUESTO: patrón similar
 
   async createPuesto(seccionId, codigo, nombre) {

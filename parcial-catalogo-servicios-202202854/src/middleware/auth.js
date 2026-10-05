@@ -1,6 +1,6 @@
 const authService = require('../services/authService');
 
-function authMiddleware(req, res, next) {
+async function authMiddleware(req, res, next) {
   const authHeader = req.headers.authorization;
   
   if (!authHeader || !authHeader.startsWith('Bearer ')) {
@@ -14,8 +14,15 @@ function authMiddleware(req, res, next) {
     return res.status(401).json({ error: 'Token inválido o expirado' });
   }
 
-  req.user = decoded;
-  next();
+  try {
+    if (!await authService.isSessionValid(token, decoded.id)) {
+      return res.status(401).json({ error: 'Sesión inválida, revocada o usuario inactivo' });
+    }
+    req.user = decoded;
+    next();
+  } catch (err) {
+    next(err);
+  }
 }
 
 module.exports = authMiddleware;

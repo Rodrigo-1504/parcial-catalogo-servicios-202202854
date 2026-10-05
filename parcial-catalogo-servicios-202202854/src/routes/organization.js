@@ -117,6 +117,29 @@ router.put('/areas/:id', adminOnly, async (req, res) => {
   }
 });
 
+// ===== DEPARTAMENTOS Y SECCIONES =====
+router.post('/departamentos', adminOnly, async (req, res) => {
+  try {
+    const { area_id, codigo, nombre } = req.body;
+    const result = await orgService.createDepartamento(area_id, codigo, nombre);
+    if (result.error) return res.status(result.status).json({ error: result.error });
+    res.status(201).json(result.data);
+  } catch (err) {
+    res.status(500).json({ error: 'Error interno' });
+  }
+});
+
+router.post('/secciones', adminOnly, async (req, res) => {
+  try {
+    const { departamento_id, codigo, nombre } = req.body;
+    const result = await orgService.createSeccion(departamento_id, codigo, nombre);
+    if (result.error) return res.status(result.status).json({ error: result.error });
+    res.status(201).json(result.data);
+  } catch (err) {
+    res.status(500).json({ error: 'Error interno' });
+  }
+});
+
 // ===== PUESTOS =====
 router.post('/puestos', adminOnly, async (req, res) => {
   try {

@@ -25,8 +25,19 @@ router.post('/login', async (req, res) => {
   }
 });
 
-router.post('/logout', (req, res) => {
-  res.json({ mensaje: 'Sesión cerrada' });
+router.post('/logout', async (req, res) => {
+  const authorization = req.headers.authorization || '';
+  if (!authorization.startsWith('Bearer ')) {
+    return res.status(401).json({ error: 'No autorizado' });
+  }
+  try {
+    const revoked = await authService.logout(authorization.slice(7));
+    if (!revoked) return res.status(401).json({ error: 'Sesión inválida o ya cerrada' });
+    return res.json({ mensaje: 'Sesión cerrada' });
+  } catch (err) {
+    console.error('Error en logout:', err);
+    return res.status(500).json({ error: 'Error interno del servidor' });
+  }
 });
 
 module.exports = router;

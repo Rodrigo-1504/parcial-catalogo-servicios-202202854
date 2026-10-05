@@ -4,7 +4,7 @@ class ServicioRepository {
   // ===== SERVICIOS N1 =====
   async findAllN1() {
     const { rows } = await pool.query(
-      `SELECT id, codigo, nombre, estado
+      `SELECT id, codigo, nombre, estado = 'activo' AS estado
        FROM servicio_n1
        ORDER BY codigo ASC`
     );
@@ -13,7 +13,7 @@ class ServicioRepository {
 
   async findN1ById(id) {
     const { rows } = await pool.query(
-      `SELECT id, codigo, nombre, estado
+      `SELECT id, codigo, nombre, estado, estado = 'activo' AS activo
        FROM servicio_n1
        WHERE id = $1`,
       [id]
@@ -35,8 +35,8 @@ class ServicioRepository {
     const { rows } = await pool.query(
       `INSERT INTO servicio_n1 (codigo, nombre, estado)
        VALUES ($1, $2, $3)
-       RETURNING id, codigo, nombre, estado`,
-      [codigo, nombre, estado]
+       RETURNING id, codigo, nombre, estado = 'activo' AS estado`,
+      [codigo, nombre, typeof estado === 'boolean' ? (estado ? 'activo' : 'inactivo') : estado]
     );
     return rows[0];
   }
@@ -46,11 +46,10 @@ class ServicioRepository {
       `UPDATE servicio_n1
        SET codigo = COALESCE($1, codigo),
            nombre = COALESCE($2, nombre),
-           estado = COALESCE($3, estado),
-           updated_at = NOW()
+           estado = COALESCE($3, estado)
        WHERE id = $4
-       RETURNING id, codigo, nombre, estado`,
-      [codigo, nombre, estado, id]
+       RETURNING id, codigo, nombre, estado = 'activo' AS estado`,
+      [codigo, nombre, estado === undefined ? null : typeof estado === 'boolean' ? (estado ? 'activo' : 'inactivo') : estado, id]
     );
     return rows[0] || null;
   }
@@ -58,15 +57,19 @@ class ServicioRepository {
   async getN1WithN2s(id) {
     // N1 + lista de N2 asociados
     const n1Query = `
-      SELECT id, codigo, nombre, estado
+      SELECT id, codigo, nombre, estado = 'activo' AS estado
       FROM servicio_n1
       WHERE id = $1
     `;
     const n2Query = `
-      SELECT id, codigo, nombre, clase, criticidad, tipo, estado
-      FROM servicio_n2
-      WHERE n1_id = $1
-      ORDER BY codigo ASC
+            SELECT s.id, s.codigo AS codigo_n2, s.nombre AS nombre_n2, s.estado,
+              clase.nombre AS clase, criticidad.nombre AS criticidad, tipo.nombre AS tipo
+            FROM servicio_n2 s
+            LEFT JOIN cat_clase clase ON clase.id = s.clase_id
+            LEFT JOIN cat_criticidad criticidad ON criticidad.id = s.criticidad_id
+            LEFT JOIN cat_tipo tipo ON tipo.id = s.tipo_id
+            WHERE s.n1_id = $1
+            ORDER BY s.codigo ASC
     `;
 
     const [n1Res, n2Res] = await Promise.all([
@@ -93,119 +96,67 @@ class ServicioRepository {
     tipo,
     search
   }) {
-    const offset = (page - 1) * limit;
-    let query = `
-      SELECT
-        sn2.id,
-        sn2.codigo as codigo_n2,
-        sn2.nombre as nombre_n2,
-        sn2.clase,
-        sn2.criticidad,
-        sn2.tipo,
-        sn2.metrica,
-        sn2.minimo,
-        sn2.maximo,
-        sn2.estado,
-        sn2.descripcion,
-        sn1.id as n1_id,
-        sn1.codigo as codigo_n1,
-        sn1.nombre as nombre_n1,
-        sec.id as seccion_id,
-        sec.nombre as seccion_nombre,
-        usr.id as usuario_id,
-        usr.login as usuario_login,
-        usr.email as usuario_email
-      FROM servicio_n2 sn2
-      JOIN servicio_n1 sn1 ON sn2.n1_id = sn1.id
-      LEFT JOIN seccion sec ON sn2.seccion_responsable_id = sec.id
-      LEFT JOIN usuario usr ON sn2.usuario_responsable_id = usr.id
-      WHERE 1=1
-    `;
-
+    const conditions = [];
     const params = [];
-    let paramIdx = 1;
-
-    // Filtros
-    if (n1_id) {
-      query += ` AND sn2.n1_id = $${paramIdx}`;
-      params.push(n1_id);
-      paramIdx++;
-    }
-
-    if (estado !== undefined && estado !== null) {
-      if (estado !== 'ambos') {
-        const estadoBool = estado === 'true' || estado === true;
-        query += ` AND sn2.estado = $${paramIdx}`;
-        params.push(estadoBool);
-        paramIdx++;
-      }
-    }
-
-    // Clase: puede ser array o string "RECURRENTE,A_DEMANDA"
-    if (clase) {
-      const clases = Array.isArray(clase) ? clase : clase.split(',');
-      const placeholders = clases.map(() => `$${paramIdx++}`).join(',');
-      query += ` AND sn2.clase IN (${placeholders})`;
-      params.push(...clases);
-    }
-
-    // Criticidad
-    if (criticidad) {
-      const criticidades = Array.isArray(criticidad) ? criticidad : criticidad.split(',');
-      const placeholders = criticidades.map(() => `$${paramIdx++}`).join(',');
-      query += ` AND sn2.criticidad IN (${placeholders})`;
-      params.push(...criticidades);
-    }
-
-    // Tipo
-    if (tipo) {
-      const tipos = Array.isArray(tipo) ? tipo : tipo.split(',');
-      const placeholders = tipos.map(() => `$${paramIdx++}`).join(',');
-      query += ` AND sn2.tipo IN (${placeholders})`;
-      params.push(...tipos);
-    }
-
-    // Búsqueda: código o nombre (case-insensitive)
-    if (search) {
-      query += ` AND (sn2.codigo ILIKE $${paramIdx} OR sn2.nombre ILIKE $${paramIdx})`;
-      params.push(`%${search}%`);
-      paramIdx++;
-    }
-
-    // Total antes de paginación
-    const countQuery = query.replace(
-      /SELECT[\s\S]*?FROM/,
-      'SELECT COUNT(*) as total FROM'
-    ).replace(/ORDER BY[\s\S]*$/i, '');
-
-    const countRes = await pool.query(countQuery, params);
-    const total = parseInt(countRes.rows[0].total, 10);
-
-    // Paginación + orden
-    query += ` ORDER BY sn1.codigo ASC, sn2.codigo ASC LIMIT $${paramIdx} OFFSET $${paramIdx + 1}`;
-    params.push(limit, offset);
-
-    const { rows } = await pool.query(query, params);
-
-    return {
-      servicios: rows,
-      total,
-      pagina: page,
-      limite: limit,
-      total_paginas: Math.ceil(total / limit)
+    const add = (condition, value) => {
+      params.push(value);
+      conditions.push(condition.replace('?', `$${params.length}`));
     };
+    const values = (value) => (Array.isArray(value) ? value : String(value).split(','))
+      .map((item) => item.trim()).filter(Boolean);
+
+    if (n1_id !== undefined && n1_id !== null) add('sn2.n1_id = ?', n1_id);
+    if (estado === 'activo' || estado === 'inactivo') add('sn2.estado = ?', estado);
+    if (clase) add(`EXISTS (SELECT 1 FROM cat_clase c WHERE c.id = sn2.clase_id
+      AND regexp_replace(lower(c.nombre), '[ _]', '', 'g') = ANY(?::text[]))`,
+    values(clase).map((item) => item.toLowerCase().replace(/[ _]/g, '')));
+    if (criticidad) add(`EXISTS (SELECT 1 FROM cat_criticidad c WHERE c.id = sn2.criticidad_id
+      AND lower(c.nombre) = ANY(?::text[]))`, values(criticidad).map((item) => item.toLowerCase()));
+    if (tipo) add(`EXISTS (SELECT 1 FROM cat_tipo c WHERE c.id = sn2.tipo_id
+      AND regexp_replace(lower(c.nombre), '[ _]', '', 'g') = ANY(?::text[]))`,
+    values(tipo).map((item) => item.toLowerCase().replace(/[ _]/g, '')));
+    if (search) {
+      params.push(`%${search}%`);
+      conditions.push(`(sn2.codigo ILIKE $${params.length} OR sn2.nombre ILIKE $${params.length})`);
+    }
+
+    const from = `FROM servicio_n2 sn2
+      JOIN servicio_n1 sn1 ON sn1.id = sn2.n1_id
+      LEFT JOIN seccion sec ON sec.id = sn2.seccion_responsable_id
+      LEFT JOIN usuario usr ON usr.id = sn2.usuario_responsable_id`;
+    const where = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
+    const countRes = await pool.query(`SELECT COUNT(*)::int AS total ${from} ${where}`, params);
+    const total = countRes.rows[0].total;
+    const listParams = [...params, limit, (page - 1) * limit];
+    const rowsResult = await pool.query(`SELECT sn2.id, sn2.n1_id,
+        sn2.codigo AS codigo_n2, sn2.nombre AS nombre_n2,
+        sn1.codigo AS codigo_n1, sn1.nombre AS nombre_n1,
+        clase.nombre AS clase, criticidad.nombre AS criticidad, tipo.nombre AS tipo,
+        sn2.metrica, sn2.minimo, sn2.maximo, sn2.estado, sn2.descripcion,
+        sec.nombre AS seccion_responsable, usr.nombre AS usuario_responsable
+      ${from}
+      LEFT JOIN cat_clase clase ON clase.id = sn2.clase_id
+      LEFT JOIN cat_criticidad criticidad ON criticidad.id = sn2.criticidad_id
+      LEFT JOIN cat_tipo tipo ON tipo.id = sn2.tipo_id
+      ${where} ORDER BY sn2.codigo ASC LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
+    listParams);
+
+    return { servicios: rowsResult.rows, total, pagina: page, limite: limit };
   }
 
   async findN2ById(id) {
     const { rows } = await pool.query(
       `SELECT
         sn2.id,
-        sn2.codigo,
-        sn2.nombre,
+        sn2.codigo AS codigo_n2,
+        sn2.nombre AS nombre_n2,
         sn2.n1_id,
-        sn2.clase,
-        sn2.criticidad,
-        sn2.tipo,
+        sn2.clase_id,
+        sn2.criticidad_id,
+        sn2.tipo_id,
+        clase.nombre AS clase,
+        criticidad.nombre AS criticidad,
+        tipo.nombre AS tipo,
         sn2.metrica,
         sn2.minimo,
         sn2.maximo,
@@ -214,12 +165,16 @@ class ServicioRepository {
         sn2.seccion_responsable_id,
         sn2.usuario_responsable_id,
         sn2.excel_origen,
-        sn1.codigo as n1_codigo,
-        sn1.nombre as n1_nombre,
-        sec.nombre as seccion_nombre,
-        usr.login as usuario_login
+        sn1.codigo AS codigo_n1,
+        sn1.nombre AS nombre_n1,
+        sn1.estado = 'activo' AS n1_estado,
+        sec.nombre AS seccion_responsable,
+        usr.nombre AS usuario_responsable
        FROM servicio_n2 sn2
        JOIN servicio_n1 sn1 ON sn2.n1_id = sn1.id
+             LEFT JOIN cat_clase clase ON clase.id = sn2.clase_id
+             LEFT JOIN cat_criticidad criticidad ON criticidad.id = sn2.criticidad_id
+             LEFT JOIN cat_tipo tipo ON tipo.id = sn2.tipo_id
        LEFT JOIN seccion sec ON sn2.seccion_responsable_id = sec.id
        LEFT JOIN usuario usr ON sn2.usuario_responsable_id = usr.id
        WHERE sn2.id = $1`,
@@ -240,9 +195,9 @@ class ServicioRepository {
     codigo,
     nombre,
     n1_id,
-    clase,
-    criticidad,
-    tipo,
+    clase_id,
+    criticidad_id,
+    tipo_id,
     descripcion,
     metrica,
     minimo,
@@ -254,13 +209,13 @@ class ServicioRepository {
   }) {
     const { rows } = await pool.query(
       `INSERT INTO servicio_n2 (
-        codigo, nombre, n1_id, clase, criticidad, tipo,
+        codigo, nombre, n1_id, clase_id, criticidad_id, tipo_id,
         descripcion, metrica, minimo, maximo, estado,
         seccion_responsable_id, usuario_responsable_id, excel_origen
       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
        RETURNING id, codigo, nombre, estado`,
       [
-        codigo, nombre, n1_id, clase, criticidad, tipo,
+        codigo, nombre, n1_id, clase_id, criticidad_id, tipo_id,
         descripcion, metrica, minimo, maximo, estado,
         seccion_responsable_id, usuario_responsable_id, excel_origen
       ]
@@ -274,7 +229,7 @@ class ServicioRepository {
     let paramIdx = 1;
 
     const allowed = [
-      'codigo', 'nombre', 'clase', 'criticidad', 'tipo',
+      'codigo', 'nombre', 'n1_id', 'clase_id', 'criticidad_id', 'tipo_id',
       'descripcion', 'metrica', 'minimo', 'maximo', 'estado',
       'seccion_responsable_id', 'usuario_responsable_id'
     ];
@@ -289,7 +244,6 @@ class ServicioRepository {
 
     if (fields.length === 0) return null;
 
-    fields.push(`updated_at = NOW()`);
     params.push(id);
 
     const query = `UPDATE servicio_n2 SET ${fields.join(', ')} WHERE id = $${paramIdx} RETURNING id`;
@@ -300,7 +254,7 @@ class ServicioRepository {
   async setResponsables(id, seccion_id, usuario_id = null) {
     const { rows } = await pool.query(
       `UPDATE servicio_n2
-       SET seccion_responsable_id = $1, usuario_responsable_id = $2, updated_at = NOW()
+        SET seccion_responsable_id = $1, usuario_responsable_id = $2
        WHERE id = $3
        RETURNING id`,
       [seccion_id, usuario_id, id]
@@ -311,11 +265,10 @@ class ServicioRepository {
   async getResponsables(id) {
     const { rows } = await pool.query(
       `SELECT
-        sn2.seccion_responsable_id,
-        sec.nombre as seccion_nombre,
-        sn2.usuario_responsable_id,
-        usr.login as usuario_login,
-        usr.email as usuario_email
+        sn2.seccion_responsable_id AS seccion_id,
+        sec.nombre AS seccion_nombre,
+        sn2.usuario_responsable_id AS usuario_id,
+        usr.nombre AS usuario_nombre
        FROM servicio_n2 sn2
        LEFT JOIN seccion sec ON sn2.seccion_responsable_id = sec.id
        LEFT JOIN usuario usr ON sn2.usuario_responsable_id = usr.id

@@ -8,6 +8,16 @@ const servicioService = require('../services/servicioService');
 const requireAuth = authMiddleware;
 const requireAdmin = [authMiddleware, authorizeMiddleware('administrador')];
 
+function parseInteger(value, field, { optional = false } = {}) {
+  if ((value === undefined || value === null || value === '') && optional) return null;
+  if (!/^-?\d+$/.test(String(value))) {
+    throw { status: 400, message: `${field} debe ser un entero` };
+  }
+  const parsed = Number(value);
+  if (!Number.isSafeInteger(parsed)) throw { status: 400, message: `${field} fuera de rango` };
+  return parsed;
+}
+
 // ===== N1: LECTURA =====
 // GET /catalogo/servicios-n1
 router.get('/catalogo/servicios-n1', requireAuth, async (req, res) => {
@@ -87,9 +97,9 @@ router.get('/catalogo/servicios-n2', requireAuth, async (req, res) => {
     } = req.query;
 
     const result = await servicioService.getN2WithFilters({
-      page: parseInt(page, 10),
-      limit: parseInt(limit, 10),
-      n1_id: n1_id ? parseInt(n1_id, 10) : undefined,
+      page: parseInteger(page, 'page'),
+      limit: parseInteger(limit, 'limit'),
+      n1_id: n1_id ? parseInteger(n1_id, 'n1_id') : undefined,
       estado,
       clase,
       criticidad,
@@ -99,7 +109,7 @@ router.get('/catalogo/servicios-n2', requireAuth, async (req, res) => {
 
     res.json(result);
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    res.status(err.status || 500).json({ error: err.message });
   }
 });
 
@@ -118,8 +128,8 @@ router.get('/catalogo/servicios-n2/:id', requireAuth, async (req, res) => {
 router.post('/admin/servicios-n2', requireAdmin, async (req, res) => {
   try {
     const {
-      codigo,
-      nombre,
+      codigo_n2 = req.body.codigo,
+      nombre_n2 = req.body.nombre,
       n1_id,
       clase,
       criticidad,
@@ -133,26 +143,26 @@ router.post('/admin/servicios-n2', requireAdmin, async (req, res) => {
       usuario_id
     } = req.body;
 
-    if (!codigo || !nombre || !n1_id || !clase || !criticidad || !tipo) {
+    if (!codigo_n2 || !nombre_n2 || !n1_id || !clase || !criticidad || !tipo) {
       return res.status(400).json({
         error: 'Requeridos: codigo, nombre, n1_id, clase, criticidad, tipo'
       });
     }
 
     const servicio = await servicioService.createN2({
-      codigo,
-      nombre,
-      n1_id: parseInt(n1_id, 10),
+      codigo: codigo_n2,
+      nombre: nombre_n2,
+      n1_id: parseInteger(n1_id, 'n1_id'),
       clase,
       criticidad,
       tipo,
       descripcion,
       metrica,
-      minimo: minimo !== undefined ? parseInt(minimo, 10) : null,
-      maximo: maximo !== undefined ? parseInt(maximo, 10) : null,
+      minimo: parseInteger(minimo, 'minimo', { optional: true }),
+      maximo: parseInteger(maximo, 'maximo', { optional: true }),
       estado,
-      seccion_id: seccion_id ? parseInt(seccion_id, 10) : null,
-      usuario_id: usuario_id ? parseInt(usuario_id, 10) : null
+      seccion_id: seccion_id ? parseInteger(seccion_id, 'seccion_id') : null,
+      usuario_id: usuario_id ? parseInteger(usuario_id, 'usuario_id') : null
     });
 
     res.status(201).json(servicio);
@@ -167,20 +177,25 @@ router.put('/admin/servicios-n2/:id', requireAdmin, async (req, res) => {
     const updateData = {};
 
     const fields = [
-      'codigo', 'nombre', 'n1_id', 'clase', 'criticidad', 'tipo',
+      'codigo_n2', 'nombre_n2', 'codigo', 'nombre', 'n1_id', 'clase', 'criticidad', 'tipo',
       'descripcion', 'metrica', 'minimo', 'maximo', 'estado',
-      'seccion_responsable_id', 'usuario_responsable_id'
+      'seccion_id', 'usuario_id', 'seccion_responsable_id', 'usuario_responsable_id',
+      'justificacion_codigo'
     ];
 
     for (const field of fields) {
       if (field in req.body) {
         const value = req.body[field];
         // Parsear números
-        if (['n1_id', 'minimo', 'maximo', 'seccion_responsable_id', 'usuario_responsable_id'].includes(field)) {
-          updateData[field] = value !== null && value !== undefined ? parseInt(value, 10) : null;
-        } else {
-          updateData[field] = value;
-        }
+        const targetField = {
+          codigo_n2: 'codigo', nombre_n2: 'nombre',
+          seccion_id: 'seccion_responsable_id', usuario_id: 'usuario_responsable_id'
+        }[field] || field;
+        const integerFields = ['n1_id', 'minimo', 'maximo', 'seccion_id', 'usuario_id',
+          'seccion_responsable_id', 'usuario_responsable_id'];
+        updateData[targetField] = integerFields.includes(field)
+          ? parseInteger(value, field, { optional: true })
+          : value;
       }
     }
 
@@ -214,7 +229,7 @@ router.patch('/admin/servicios-n2/:id/responsables', requireAdmin, async (req, r
     await servicioService.setResponsables(
       req.params.id,
       parseInt(seccion_id, 10),
-      usuario_id ? parseInt(usuario_id, 10) : null
+      usuario_id ? parseInteger(usuario_id, 'usuario_id') : null
     );
 
     res.status(204).send();

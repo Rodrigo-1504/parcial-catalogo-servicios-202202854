@@ -2,6 +2,7 @@
 const fs = require('fs');
 const path = require('path');
 const importService = require('../services/importService');
+const pool = require('../config/database');
 
 const filePath = process.argv[2] || path.join(__dirname, '../../data/CatalogoServicios.xlsx');
 
@@ -23,6 +24,8 @@ async function run() {
   } catch (err) {
     console.error('Error:', err.message);
     process.exit(1);
+  } finally {
+    await pool.end();
   }
 }
 

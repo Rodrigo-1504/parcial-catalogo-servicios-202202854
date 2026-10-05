@@ -44,7 +44,7 @@ Excluye: tickets, facturación, consumo, proveedores externos de login.
 - **Etiquetas con typo/variación**: "Análsis" (SE.12.02), "Area"/"Área" (SE.06.09, .10) → conservar original; corrección solo en mapeo.
 
 ## 6. Arquitectura y tecnologías
-Node.js 20 + Express · PostgreSQL 16 · sesiones en servidor (tabla `sesion`, cookie HttpOnly) · bcryptjs · exceljs (lectura con rangos combinados) · `node:test` + supertest · Docker Compose (servicios `app` y `db`, volumen `pgdata`, healthcheck).
+Node.js 20 + Express · PostgreSQL 16 · sesiones en servidor (tabla `sesion`, token Bearer) · bcryptjs · exceljs (lectura con rangos combinados) · Jest + Supertest · Docker Compose (servicios `app` y `db`, volumen `pgdata`, healthcheck).
 Capas: `src/routes` → `src/services` → `src/repositories` (SQL parametrizado). Validación y autorización siempre en servidor (middleware `requireAuth`, `requireRole`).
 
 ## 7. Convenciones
@@ -60,6 +60,7 @@ docker compose run --rm app npm test
 docker compose run --rm app npm run lint
 ```
 Códigos de salida: 0 = OK, ≠0 = fallo. Pruebas con BD aislada (`POSTGRES_DB=catalogo_test`).
+Las suites Jest están en `tests/integration/`; la preparación aborta si el nombre de base no termina en `_test`.
 
 ## 9. Estructura del repo
-`README.md · AGENTS.md · Dockerfile · compose.yaml · .dockerignore · .env.example · src/ · migrations/ · tests/ · scripts/ · data/ · docs/{RESOLUCION.md, contexto/, prompts/, evidencias/}`
+`README.md · AGENTS.md · Dockerfile · compose.yaml · .dockerignore · .env.example · src/ · migrations/ · tests/integration/ · scripts/ · data/ · docs/{RESOLUCION.md, API_CATALOGO.md, contexto/, prompts/, evidencias/}`

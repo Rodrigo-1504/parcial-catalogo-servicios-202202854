@@ -10,7 +10,7 @@
     "seed:demo": "node scripts/createDemoAccounts.js",
     "import": "node src/cli/importCatalog.js",
     "assign:responsables": "node scripts/assignDemoResponsables.js",
-    "test": "node --test tests/**/*.test.js",
+    "test": "jest --runInBand",
     "lint": "eslint src/ tests/ --fix 2>/dev/null || true"
   },
   "dependencies": {
@@ -21,8 +21,16 @@
     "exceljs": "^4.3.0"
   },
   "devDependencies": {
+    "jest": "^29.7.0",
     "supertest": "^6.3.3",
     "eslint": "^8.53.0"
+  },
+  "jest": {
+    "testEnvironment": "node",
+    "testMatch": ["<rootDir>/tests/integration/**/*.test.js"],
+    "setupFiles": ["<rootDir>/tests/integration/env.js"],
+    "globalSetup": "<rootDir>/tests/integration/globalSetup.js",
+    "testTimeout": 30000
   },
   "engines": {
     "node": ">=20.0.0"

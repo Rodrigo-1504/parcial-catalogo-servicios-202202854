@@ -1,6 +1,6 @@
 # Paso 7: CRUD Servicios + Búsqueda + Filtros + Responsables
 
-**Estado:** COMPLETADO ✓  
+**Estado:** Implementado y validado con las pruebas P09–P11 de integración (2026-10-04).
 **Archivos:** `src/repositories/servicioRepository.js`, `src/services/servicioService.js`, `src/routes/servicios.js`, `src/index.js`
 
 ## Decisiones técnicas
@@ -18,7 +18,7 @@
 
 ### 3. Paginación
 - `page`, `limit` opcionales; defaults: `page=1`, `limit=20`
-- Retorna: `{servicios, total, pagina, limite, total_paginas}`
+- Retorna: `{servicios, total, pagina, limite}`
 - Offset: `(page - 1) * limit`
 
 ### 4. Validaciones min/max
@@ -27,8 +27,8 @@
 - Validación en servicio + BD constraint
 
 ### 5. Asignación de responsables
-- Sección: obligatoria (FK)
-- Usuario: opcional, pero si presente, debe estar en esa sección
+- Sección: opcional al crear/editar; si se asigna debe existir y estar activa
+- Usuario: opcional; si se asigna requiere sección y su puesto debe pertenecer a ella
 - Validación: `usuario.puesto.seccion_id == seccion_id`
 
 ### 6. Catálogos
@@ -79,8 +79,8 @@ curl -X POST http://localhost:3000/admin/servicios-n2 \
   -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
   -d '{
-    "codigo": "SE.12.04",
-    "nombre": "Nuevo Análisis",
+    "codigo_n2": "SE.12.04",
+    "nombre_n2": "Nuevo Análisis",
     "n1_id": 1,
     "clase": "RECURRENTE",
     "criticidad": "High",
@@ -99,8 +99,8 @@ curl -X POST http://localhost:3000/admin/servicios-n2 \
   -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
   -d '{
-    "codigo": "SE.12.05",
-    "nombre": "Error Test",
+    "codigo_n2": "SE.12.05",
+    "nombre_n2": "Error Test",
     "n1_id": 1,
     "clase": "RECURRENTE",
     "criticidad": "High",
@@ -147,9 +147,12 @@ curl -X PATCH http://localhost:3000/admin/servicios-n2/1/responsables \
 
 ## Pruebas (P09–P11)
 
-- **P09:** POST /admin/servicios-n2 con minimo > maximo → 400
-- **P10:** GET /catalogo/servicios-n2?clase=RECURRENTE&criticidad=High → filtros ok
-- **P11:** PATCH asignar usuario otra sección → 400
+- **P09:** POST con `minimo=100`, `maximo=50` → 400; probado en `tests/integration/catalogo.test.js`.
+- **P10:** clase/criticidad/tipo/N1/estado combinables; comprobación de página 3 con 30 filas y límite 10 → 10 filas; probado en `tests/integration/catalogo.test.js`.
+- **P11:** PATCH con usuario activo de otra sección → 400; probado en `tests/integration/catalogo.test.js`.
+- Resultado observado: `POSTGRES_PORT=54329 npm test` → 12 tests aprobados en las cinco suites. El ciclo y límite P12 están en `docs/evidencias/HARNESS.md`.
+
+El estado N2 se devuelve como enum (`activo`, `inactivo`, `en_revision`) para no confundir datos pendientes de revisión con servicios inactivos. Un cambio de `codigo_n2` mediante PUT requiere `justificacion_codigo`.
 
 ## Trazabilidad (IA)
 
@@ -157,5 +160,5 @@ curl -X PATCH http://localhost:3000/admin/servicios-n2/1/responsables \
 - Servicio: centralización de validaciones (catálogos, min/max, sección/usuario)
 - Rutas: separación de concerns (auth, admin), manejo de errores
 
-## Próximo paso
-Implementar Paso 8: Pruebas P01–P12 con `node:test` + `supertest`.
+## Continuidad
+Las pruebas P01–P12 se implementaron con Jest + Supertest en `tests/integration/`; evidencia y límites en `docs/evidencias/HARNESS.md`. El siguiente paso del plan es Docker y recuperación de volumen.

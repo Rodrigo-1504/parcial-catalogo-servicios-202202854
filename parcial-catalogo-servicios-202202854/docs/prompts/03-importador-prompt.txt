@@ -1,0 +1,30 @@
+# Prompt 03: Importador Excel (2026-10-04)
+
+**Objetivo:** Leer Excel "Servicios Externos", aplicar reglas, insertar N1+N2 con trazabilidad.
+
+**Contexto previo:** BD con tablas servicio_n1, servicio_n2, cat_*, import_log. CRUD organización listo.
+
+**Instrucciones:**
+1. Crear importService.js: clase con método importCatalog(filePath).
+   - Lee Excel con ExcelJS hoja "Servicios Externos", filas 5-101.
+   - Extrae N1 (columnas A-B), N2 (C-D), atributos (E-L).
+   - Busca N1 por código; si existe, omitir; si no, crear.
+   - Idem N2 (crear si no existe).
+2. Aplicar reglas:
+   - SE.12: nombre canónico "Suministrar Analitica" (registrar en observaciones).
+   - Filas 99-101 sin clase/criticidad/tipo: estado = 'en_revision' (registrar en observaciones).
+3. Trazabilidad:
+   - Guardar en import_log: hoja, fila, acción, observación.
+   - Columna excel_origen en servicio_n2: "hoja=...; fila=...; codigo=...".
+4. Reporte:
+   - Formato: "N1: X creados, Y actualizados. N2: Z creados...".
+   - Guardar en docs/IMPORT_REPORT.md.
+5. Crear CLI: src/cli/importCatalog.js (ejecutable con `node src/cli/importCatalog.js [ruta]`).
+
+**Salida esperada:**
+- Primer import: "12 N1 creados, 46 N2 creados".
+- Segundo import: "0 N1 creados, 0 N2 creados; 58 omitidos".
+- Archivo IMPORT_REPORT.md con observaciones.
+
+**Herramienta/Modelo:** Claude (chat web).
+**Criterio de aceptación:** Pruebas P06-P08 pasan (importación repetible sin duplicados).

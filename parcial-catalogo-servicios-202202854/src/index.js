@@ -3,6 +3,7 @@ const authMiddleware = require('./middleware/auth');
 const authorize = require('./middleware/authorize');
 const authRoutes = require('./routes/auth');
 const orgRoutes = require('./routes/organization');
+const serviciosRoutes = require('./routes/servicios');
 
 const app = express();
 app.use(express.json());
@@ -23,6 +24,9 @@ app.get('/me', authMiddleware, (req, res) => {
 
 // Rutas de administración (organización)
 app.use('/admin', orgRoutes);
+
+// Ruta de servicios
+app.use('/', serviciosRoutes);
 
 // 404
 app.use((req, res) => {

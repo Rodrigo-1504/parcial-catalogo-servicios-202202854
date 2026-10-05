@@ -7,13 +7,16 @@ module.exports = async function prepareIntegrationDatabase() {
   if (!database.endsWith('_test')) {
     throw new Error('Se rechazó ejecutar migraciones de prueba fuera de una BD *_test.');
   }
+  if (process.env.DB_NAME && process.env.DB_NAME === database) {
+    throw new Error('La base de integración debe ser distinta de DB_NAME.');
+  }
 
   const pool = new Pool({
-    host: process.env.POSTGRES_HOST || 'localhost',
-    port: process.env.POSTGRES_PORT || 5432,
+    host: process.env.DB_HOST || process.env.POSTGRES_HOST || 'localhost',
+    port: process.env.DB_PORT || process.env.POSTGRES_PORT || 5432,
     database,
-    user: process.env.POSTGRES_USER || 'catalogo',
-    password: process.env.POSTGRES_PASSWORD || 'catalogo'
+    user: process.env.DB_USER || process.env.POSTGRES_USER || 'catalogo',
+    password: process.env.DB_PASSWORD || process.env.POSTGRES_PASSWORD || 'catalogo'
   });
 
   try {

@@ -5,8 +5,8 @@ async function assignDemoResponsibles() {
     FROM usuario u
     JOIN puesto p ON p.id = u.puesto_id
     JOIN seccion s ON s.id = p.seccion_id
-    WHERE u.login = 'admin' AND u.estado = 'activo' AND s.estado = 'activo'
-    LIMIT 1`);
+    WHERE u.login = $1 AND u.estado = 'activo' AND s.estado = 'activo'
+    LIMIT 1`, [process.env.DEMO_ADMIN_USER || 'admin']);
   if (!sectionResult.rows[0]) throw new Error('No se encontró sección activa para admin demo');
   const { seccion_id, usuario_id } = sectionResult.rows[0];
   const services = await pool.query(`SELECT id FROM servicio_n2

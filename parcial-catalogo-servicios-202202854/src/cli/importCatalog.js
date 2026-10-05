@@ -18,7 +18,12 @@ async function run() {
     console.log(report);
 
     // Guardar reporte
-    const reportPath = path.join(__dirname, '../../docs/IMPORT_REPORT.md');
+    const projectRoot = path.join(__dirname, '../..');
+    const docsPath = path.join(projectRoot, 'docs');
+    const reportPath = fs.existsSync(docsPath)
+      ? path.join(docsPath, 'IMPORT_REPORT.md')
+      : path.join(projectRoot, 'logs', 'IMPORT_REPORT.md');
+    fs.mkdirSync(path.dirname(reportPath), { recursive: true });
     fs.writeFileSync(reportPath, report);
     console.log(`\nReporte guardado en: ${reportPath}`);
   } catch (err) {

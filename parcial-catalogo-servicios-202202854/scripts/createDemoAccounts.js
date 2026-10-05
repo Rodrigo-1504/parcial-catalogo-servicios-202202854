@@ -1,28 +1,31 @@
 const pool = require('../src/config/database');
 const authService = require('../src/services/authService');
+const adminLogin = process.env.DEMO_ADMIN_USER || 'admin';
+const consultantLogin = process.env.DEMO_CONSUL_USER || 'consultor';
 
 const DEMO_ACCOUNTS = [
   {
     nombre: 'Administrador Demo',
-    login: 'admin',
-    email: 'admin@catalogo.local',
-    password: 'Admin#Demo2026',
+    login: adminLogin,
+    email: `${adminLogin}@catalogo.local`,
+    password: process.env.DEMO_ADMIN_PASS || process.env.DEMO_ADMIN_PASSWORD || 'Admin#Demo2026',
     rol: 'administrador'
   },
   {
     nombre: 'Consultor Demo',
-    login: 'consultor',
-    email: 'consultor@catalogo.local',
-    password: 'Consulta#Demo2026',
+    login: consultantLogin,
+    email: `${consultantLogin}@catalogo.local`,
+    password: process.env.DEMO_CONSUL_PASS || process.env.DEMO_CONSULTA_PASSWORD || 'Consulta#Demo2026',
     rol: 'consulta'
   }
 ];
 
 async function ensurePuestoForDemo() {
   try {
-    const result = await pool.query('SELECT id FROM empresa LIMIT 1');
+    let result = await pool.query('SELECT id FROM empresa ORDER BY id LIMIT 1');
     if (result.rows.length === 0) {
-      throw new Error('No hay empresa. Ejecutar migraciones primero.');
+      result = await pool.query(`INSERT INTO empresa (codigo, nombre)
+        VALUES ('DEMO', 'Empresa Demo') RETURNING id`);
     }
     const empresaId = result.rows[0].id;
 

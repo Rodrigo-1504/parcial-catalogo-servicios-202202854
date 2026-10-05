@@ -13,10 +13,10 @@ async function runMigrations() {
       const version = file.split('_')[0];
       const sql = fs.readFileSync(path.join(migrationsDir, file), 'utf8');
       
-      const existing = await pool.query(
-        'SELECT id FROM schema_migrations WHERE version = $1',
-        [version]
-      );
+      const table = await pool.query("SELECT to_regclass('public.schema_migrations') AS name");
+      const existing = table.rows[0].name
+        ? await pool.query('SELECT id FROM schema_migrations WHERE version = $1', [version])
+        : { rows: [] };
 
       if (existing.rows.length > 0) {
         console.log(`  ⊘ ${file} ya ejecutada`);
@@ -27,7 +27,7 @@ async function runMigrations() {
       await pool.query(sql);
       
       await pool.query(
-        'INSERT INTO schema_migrations (version, name) VALUES ($1, $2)',
+        'INSERT INTO schema_migrations (version, name) VALUES ($1, $2) ON CONFLICT (version) DO NOTHING',
         [version, file]
       );
     }

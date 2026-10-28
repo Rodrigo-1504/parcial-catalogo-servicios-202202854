@@ -14,7 +14,9 @@
     "assign:responsables": "node scripts/assignDemoResponsables.js",
     "test": "POSTGRES_TEST_DB=catalogo_test jest --runInBand",
     "test:integration": "POSTGRES_TEST_DB=catalogo_test jest --runInBand",
-    "lint": "eslint src/ tests/ --fix 2>/dev/null || true"
+    "lint": "eslint src/ tests/ --fix 2>/dev/null || true",
+    "generate:cmdb": "node scripts/generateCmdb.js",
+    "clean:cmdb:generated": "node scripts/cleanCmdbGenerated.js"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

@@ -23,6 +23,8 @@ app.use((req, res) => {
   res.status(404).json({ error: 'Recurso no encontrado' });
 });
 
+app.use(require('./routes/cmdb'));
+
 app.use((err, req, res, next) => {
   console.error('Error:', err);
   res.status(500).json({ error: 'Error interno del servidor' });

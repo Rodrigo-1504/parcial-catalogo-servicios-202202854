@@ -259,6 +259,5 @@ docs/
 
 ## 11. Ciclo de trabajo esperado (Loop Engineering) `[Act. 1]`
 Al menos 3 ciclos documentados en `docs/IA.md`: objetivo → propuesta/cambio → ejecución → evaluación → corrección → nueva verificación. Al menos uno debe corregir un defecto funcional y otro un problema de datos o permisos. Declarar límites de iteraciones e intervenciones humanas. Los ciclos usan los comandos de §8 y enlazan su salida real a un commit.
-```
 
 **Archivos cambiados:** `AGENTS.md` extendido con la Actualización 1 (v4.0). Todo lo nuevo o modificado está marcado con `[Act. 1]` para revisión y para preservar trazabilidad de qué parte del archivo viene de v3.0 y qué parte agrega la nueva tarea.

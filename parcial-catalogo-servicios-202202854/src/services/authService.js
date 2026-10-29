@@ -2,7 +2,7 @@ const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const userRepository = require('../repositories/userRepository');
 const pool = require('../config/database');
-
+const crypto = require('crypto');
 const BCRYPT_ROUNDS = 10;
 const JWT_SECRET = process.env.JWT_SECRET || 'cambiar_en_produccion_key_secreta_larga';
 const JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN || '1h';
@@ -18,7 +18,12 @@ class AuthService {
 
   generateToken(userId, login, rol) {
     return jwt.sign(
-      { id: userId, login, rol },
+      {
+        id: userId,
+        login,
+        rol,
+        jti: crypto.randomUUID(),   // único por login → evita colisión UNIQUE(sesion.token)
+      },
       JWT_SECRET,
       { expiresIn: JWT_EXPIRES_IN }
     );

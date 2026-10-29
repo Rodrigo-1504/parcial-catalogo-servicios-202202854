@@ -8,16 +8,19 @@
     "dev": "NODE_ENV=development node --watch src/index.js",
     "migrate": "node scripts/runMigrations.js",
     "seed": "node scripts/createDemoAccounts.js",
-    "seed:demo": "node scripts/createDemoAccounts.js",
-    "create-demo-accounts": "node scripts/createDemoAccounts.js",
+    "seed:colas": "node scripts/seedColasDemo.js",
     "import": "node src/cli/importCatalog.js",
     "assign:responsables": "node scripts/assignDemoResponsables.js",
-    "test": "POSTGRES_TEST_DB=catalogo_test jest --runInBand",
-    "test:integration": "POSTGRES_TEST_DB=catalogo_test jest --runInBand",
-    "lint": "eslint src/ tests/ --fix 2>/dev/null || true",
     "generate:cmdb": "node scripts/generateCmdb.js",
     "clean:cmdb:generated": "node scripts/cleanCmdbGenerated.js",
-    "seed:colas": "node scripts/seedColasDemo.js"
+    "validate": "node scripts/validate.js",
+    "setup": "npm run migrate && npm run seed && npm run seed:colas && npm run import -- data/CatalogoServicios.xlsx && npm run assign:responsables",
+    "setup:demo": "npm run setup && npm run generate:cmdb",
+    "test": "POSTGRES_TEST_DB=catalogo_test jest --runInBand",
+    "test:integration": "POSTGRES_TEST_DB=catalogo_test jest --runInBand",
+    "test:file": "POSTGRES_TEST_DB=catalogo_test jest --runInBand",
+    "verify": "npm run setup && npm run validate && npm run test",
+    "lint": "eslint src/ tests/ --fix 2>/dev/null || true"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",
@@ -41,5 +44,6 @@
   },
   "engines": {
     "node": ">=20.0.0"
-  }
+  },
+  "secrets:check": "test ! -f .env || grep -q '^.env$' .gitignore; grep -q '^.env$' .dockerignore; ! grep -E '^(DB_PASSWORD|JWT_SECRET)=[^c]' .env.example"
 }

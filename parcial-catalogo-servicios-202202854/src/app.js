@@ -20,6 +20,7 @@ app.use('/admin', orgRoutes);
 app.use('/', serviciosRoutes);
 app.use(require('./routes/cmdb'));
 app.use(require('./routes/colas'));
+app.use(require('./routes/tickets'));
 
 app.use((req, res) => {
   res.status(404).json({ error: 'Recurso no encontrado' });

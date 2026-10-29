@@ -3,7 +3,7 @@ WORKDIR /app
 COPY package*.json ./
 RUN npm ci
 COPY --chown=node:node . .
-RUN mkdir -p /app/logs && chown -R node:node /app
+RUN mkdir -p /app/logs /app/storage && chown -R node:node /app
 USER node
 EXPOSE 3000
 CMD ["npm", "start"]
@@ -13,7 +13,7 @@ WORKDIR /app
 COPY package*.json ./
 RUN npm ci --omit=dev
 COPY --chown=node:node . .
-RUN mkdir -p /app/logs && chown -R node:node /app
+RUN mkdir -p /app/logs /app/storage && chown -R node:node /app
 USER node
 EXPOSE 3000
 CMD ["npm", "start"]

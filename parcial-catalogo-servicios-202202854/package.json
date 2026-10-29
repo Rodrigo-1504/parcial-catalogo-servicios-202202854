@@ -16,7 +16,8 @@
     "test:integration": "POSTGRES_TEST_DB=catalogo_test jest --runInBand",
     "lint": "eslint src/ tests/ --fix 2>/dev/null || true",
     "generate:cmdb": "node scripts/generateCmdb.js",
-    "clean:cmdb:generated": "node scripts/cleanCmdbGenerated.js"
+    "clean:cmdb:generated": "node scripts/cleanCmdbGenerated.js",
+    "seed:colas": "node scripts/seedColasDemo.js"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

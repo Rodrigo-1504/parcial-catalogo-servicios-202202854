@@ -18,16 +18,20 @@ app.get('/me', authMiddleware, (req, res) => {
 
 app.use('/admin', orgRoutes);
 app.use('/', serviciosRoutes);
+app.use(require('./routes/cmdb'));
+app.use(require('./routes/colas'));
 
 app.use((req, res) => {
   res.status(404).json({ error: 'Recurso no encontrado' });
 });
 
-app.use(require('./routes/cmdb'));
-
 app.use((err, req, res, next) => {
-  console.error('Error:', err);
-  res.status(500).json({ error: 'Error interno del servidor' });
+  const status = err.status || err.statusCode || 500;
+  const message = err.message || 'Error interno del servidor';
+  if (status >= 500) {
+    console.error('Error:', err);
+  }
+  res.status(status).json({ error: message });
 });
 
 module.exports = app;

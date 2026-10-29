@@ -504,3 +504,86 @@ automática; la siguiente regla es **decisión del proyecto**, implementada en
 Las categorías I0–I6 son **clasificaciones de impacto**, no objetivos de resolución. Un SLA de
 resolución, si existe, se configura en `cola.objetivo_resolucion_min` (por cola, migración 005) y
 es independiente de esta tabla.
+
+## Indicadores de atención
+
+### Fórmulas (todas en minutos, redondeadas al entero)
+
+Sea `creation`, `first_attn`, `resolution`, `close` los timestamps del ticket,
+`pausas` la lista de intervalos `[inicio, fin]` en `ticket_pausa`, `now` el instante de cálculo
+(inyectable en tests).
+
+| Indicador | Fórmula | Aplica a |
+|---|---|---|
+| **Aging (antigüedad)** | `(cierre ∨ now) − creación − Σ pausas` | Todos |
+| **FRA (tiempo primera atención)** | `first_attn − creación − Σ pausas antes de first_attn` | Con `first_attn` |
+| **Resolución** | `resolution − creación − Σ pausas` | Con `resolution` |
+| **Cumple FRA** | `FRA_neto ≤ objetivo_FRA` | Con `first_attn` y objetivo configurado |
+| **Cumple resolución** | `Resolución_neta ≤ objetivo_resolución` | Con `resolution` y objetivo configurado |
+
+**Los objetivos** viven en `cola.objetivo_primera_atencion_min` y `cola.objetivo_resolucion_min`.
+**Los porcentajes** 20 / 70 / 5 / 5 de la Lección 25 son **referencias**, no cuotas — no se aplican como objetivos automáticos.
+
+### Tratamiento de casos especiales
+
+**Tickets abiertos**
+- Aging se calcula con `now` como extremo superior.
+- FRA y Resolución quedan `null` (no evaluados) si aún no ocurrieron.
+- `cumple_fra` y `cumple_resolucion` son `null` → **no cuentan en los porcentajes de cumplimiento**.
+- Se reportan por separado en el tablero (`tickets_abiertos`).
+
+**Pausas**
+- Pausa cerrada (`fin NOT NULL`): se descuenta de Aging y Resolución **siempre**; de FRA **solo si `fin ≤ first_attn`** (pausas previas a la primera atención).
+- Pausa abierta (`fin NULL`): se descuenta del Aging de tickets abiertos (crece en tiempo real). No se descuenta de Resolución porque aún no hay resolución. Se reporta como `pausa_abierta_min` y el ticket aparece en `tickets_pausados`.
+
+**Reaperturas**
+- Al reabrir: `fecha_resolucion = null`, `fecha_cierre = null`, `resolucion = null`, `reaperturas++`.
+- El ticket vuelve a contar como **abierto** en el tablero.
+- Aging se recalcula desde `fecha_creacion` original (incluye el tiempo previo al cierre).
+- La próxima resolución genera nueva `fecha_resolucion`; el tiempo de resolución se mide desde `fecha_creacion` original.
+- Se reporta `tickets_reaperturados` en el tablero.
+
+**Tiempo calendario vs hábil**
+- **DECISIÓN DEL PROYECTO: CALENDARIO.**
+- 24×7, sin descuento de fines de semana ni feriados.
+- Justificación: (a) coincide con la Lección 25 (que no especifica horario hábil); (b) los objetivos por cola son de atención de TI, que opera en guardia; (c) el sistema se puede migrar a "hábil" agregando una tabla `feriado` y descontando intervalos, sin cambiar la fórmula.
+- **Las duraciones de I0–I6 (Lección 25) NO son SLA.** Son clasificaciones de impacto. El SLA de resolución, si existe, se configura por cola.
+
+### Cálculo de los agregados del tablero
+
+- `fra_promedio_min`: promedio de `FRA_neto` sobre **tickets resueltos** (no abiertos).
+- `resolucion_promedio_min`: promedio de `Resolución_neta` sobre **tickets resueltos**.
+- `cumplimiento_fra_pct`: `(resueltos con cumple_fra=true / resueltos con cumple_fra≠null) × 100`.
+- `cumplimiento_resolucion_pct`: ídem con `cumple_resolucion`.
+- `tickets_pausados`: tickets con `pausa_abierta_min > 0`.
+- `tickets_reaperturados`: tickets con `reaperturas > 0`.
+- `aging_promedio_abiertos_min`: promedio de `Aging_neto` sobre **tickets abiertos**.
+
+### Agrupación por cola / proceso / prioridad / estado
+
+Mismos indicadores por cada grupo. Los grupos sin datos devuelven `null` (no `0`), para no confundir "sin datos" con "0 cumplimiento".
+
+---
+
+## Niveles de soporte — reconciliación 0–4 ↔ 0–3
+
+**Fuentes divergentes:**
+- **Lección 25, diapositiva 11**: 5 niveles `0–4` → Autoservicio, Help Desk, Soporte Técnico, Ingenieros, Externo.
+- **Lección 25, diapositivas 12–13**: 4 niveles `0–3` → Autoservicio, Help Desk, Ingenieros, Proveedores (proveedores en nivel 3).
+
+**Configuración del proyecto:** `nivel_soporte_config` (migración 016) con ambas vistas en paralelo.
+
+| Nivel 0–4 | Nombre (diap. 11) | Nivel 0–3 equivalente | Nombre (diap. 12–13) | Siguiente escalamiento |
+|---|---|---|---|---|
+| 0 | Autoservicio | 0 | Autoservicio | 1 |
+| 1 | Help Desk | 1 | Help Desk | 2 |
+| 2 | Soporte Técnico | 2 | Ingenieros | 3 |
+| 3 | Ingenieros | 2 | Ingenieros | 4 |
+| 4 | Externo | 3 | Proveedores | — |
+
+**Ruta de escalamiento en 0–4**: `0 → 1 → 2 → 3 → 4`.
+**Ruta equivalente en 0–3**: `0 → 1 → 2 → 3` (los niveles 2 y 3 de 0–4 colapsan a 2).
+
+**Decisión del proyecto:** los niveles `2 Soporte Técnico` y `3 Ingenieros` de la diapositiva 11 se agrupan en el nivel `2 Ingenieros` de las diapositivas 12–13, porque en la práctica la diferencia es de especialización, no de nivel de atención. El nivel `4 Externo` mapea a `3 Proveedores`.
+
+**Los porcentajes 20 % / 70 % / 5 % / 5 %** de la diapositiva 11 son **referencias del material**, no cuotas que el sistema deba forzar. El sistema no impone distribución de tickets por nivel.

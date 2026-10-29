@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>Portal del solicitante</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div id="app"></div>
+  <script src="/app.js"></script>
+  <script>
+    const $app = document.getElementById('app');
+
+    function renderLogin() {
+      $app.innerHTML = `
+        <main>
+          <div class="card" style="max-width:420px;margin:80px auto">
+            <h1>Ingresar</h1>
+            <div id="err" class="error"></div>
+            <p><input id="u" placeholder="Usuario o correo" style="width:100%"></p>
+            <p><input id="p" type="password" placeholder="Contraseña" style="width:100%"></p>
+            <button class="primary" onclick="doLogin()">Ingresar</button>
+            <p style="margin-top:16px;font-size:12px;color:#666">
+              ¿Problemas? Consultá la <a href="/faq.html">base de conocimientos</a>.
+            </p>
+          </div>
+        </main>`;
+    }
+
+    async function doLogin() {
+      const u = document.getElementById('u').value.trim();
+      const p = document.getElementById('p').value;
+      try {
+        await App.login(u, p);
+        location.href = '/';
+      } catch (e) {
+        document.getElementById('err').textContent = e.message;
+      }
+    }
+
+    async function renderPortal() {
+      $app.innerHTML = `
+        ${App.header('Portal del solicitante')}
+        <main>
+          <div class="card">
+            <h2>Nuevo ticket</h2>
+            <div id="err" class="error"></div>
+            <p><input id="titulo" placeholder="Título" style="width:100%"></p>
+            <p><textarea id="desc" placeholder="Descripción" rows="3" style="width:100%"></textarea></p>
+            <p>
+              <select id="cola"></select>
+              <select id="tipo"></select>
+              <select id="servicio"></select>
+            </p>
+            <p><input id="motivo" placeholder="Motivo sin CI (si no asociás CI)" style="width:100%"></p>
+            <button class="primary" onclick="crearTicket()">Crear ticket</button>
+          </div>
+          <div class="card">
+            <h2>Mis tickets</h2>
+            <table id="tabla">
+              <thead><tr><th>Número</th><th>Título</th><th>Estado</th><th>Cola</th><th>Acciones</th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </main>`;
+      await cargarSelects();
+      await cargarMisTickets();
+    }
+
+    async function cargarSelects() {
+      const cols = await App.api('/colas?activo=true');
+      document.getElementById('cola').innerHTML =
+        '<option value="">— Cola —</option>' +
+        cols.map(c => `<option value="${c.id}">${c.codigo} — ${c.nombre}</option>`).join('');
+
+      // Tipos: desde el endpoint de procesos
+      // Simplificamos: hardcoded los 6 tipos del slide 14
+      const tipos = [
+        ['1','Incidente'],['2','Solicitud de acceso'],['3','Solicitud de cambio'],
+        ['4','Requisición de servicio'],['5','Problema'],['6','Evento']
+      ];
+      document.getElementById('tipo').innerHTML =
+        '<option value="">— Tipo —</option>' +
+        tipos.map(([id, n]) => `<option value="${id}">${n}</option>`).join('');
+
+      // Servicios N2
+      const sn2 = await App.api('/catalogo/servicios-n2?limit=100');
+      document.getElementById('servicio').innerHTML =
+        '<option value="">— Servicio N2 —</option>' +
+        sn2.servicios.map(s => `<option value="${s.id}">${s.codigo_n2} — ${s.nombre_n2}</option>`).join('');
+    }
+
+    async function crearTicket() {
+      const err = document.getElementById('err');
+      err.textContent = '';
+      try {
+        const body = {
+          titulo: document.getElementById('titulo').value.trim(),
+          descripcion: document.getElementById('desc').value.trim(),
+          cola_id: +document.getElementById('cola').value,
+          tipo_ticket_id: +document.getElementById('tipo').value,
+          servicio_n2_id: +document.getElementById('servicio').value,
+          motivo_sin_ci: document.getElementById('motivo').value.trim() || 'Sin CI especificado',
+        };
+        if (!body.titulo || !body.cola_id || !body.tipo_ticket_id || !body.servicio_n2_id)
+          throw new Error('Completá título, cola, tipo y servicio');
+        await App.api('/tickets', { method: 'POST', body: JSON.stringify(body) });
+        await cargarMisTickets();
+        document.getElementById('titulo').value = '';
+        document.getElementById('desc').value = '';
+      } catch (e) { err.textContent = e.message; }
+    }
+
+    async function cargarMisTickets() {
+      const r = await App.api('/tickets?limit=50');
+      document.querySelector('#tabla tbody').innerHTML = r.items.map(t => `
+        <tr>
+          <td>${t.numero}</td>
+          <td>${t.titulo}</td>
+          <td>${App.badge(t.estado_codigo)}</td>
+          <td>${t.cola_codigo}</td>
+          <td>
+            <button onclick="verTicket(${t.id})">Ver</button>
+            ${t.estado_codigo === 'resuelto' ? `<button onclick="cerrar(${t.id})">Cerrar</button>` : ''}
+            ${t.estado_codigo === 'cerrado' ? `<button onclick="reabrir(${t.id})">Reabrir</button>` : ''}
+          </td>
+        </tr>`).join('') || '<tr><td colspan="5">Sin tickets</td></tr>';
+    }
+
+    async function verTicket(id) {
+      const t = await App.api('/tickets/' + id);
+      alert(`Ticket ${t.numero}\n\n${t.titulo}\n\nEstado: ${t.estado_codigo}\nCola: ${t.cola_codigo}\n\nComentarios: ${t.comentarios.length}\nAdjuntos: ${t.adjuntos.length}`);
+    }
+    async function cerrar(id) {
+      try { await App.api(`/tickets/${id}/cerrar`, { method: 'POST' }); await cargarMisTickets(); }
+      catch (e) { alert(e.message); }
+    }
+    async function reabrir(id) {
+      const motivo = prompt('Motivo de reapertura:');
+      if (!motivo) return;
+      try { await App.api(`/tickets/${id}/reabrir`, { method: 'POST', body: JSON.stringify({ motivo }) }); await cargarMisTickets(); }
+      catch (e) { alert(e.message); }
+    }
+
+    if (App.getToken()) renderPortal();
+    else renderLogin();
+  </script>
+</body>
+</html>

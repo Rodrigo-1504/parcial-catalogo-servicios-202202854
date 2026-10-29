@@ -177,6 +177,35 @@ Time:        12.67 s
 
 **Salida.** `24/24 passed`.
 
+### Ciclo 7 — Alias faltante en `indicadorService.tablero()`
+
+**Objetivo.** P17 verde: KPIs de cumplimiento coherentes con datos controlados.
+
+**Ejecución.** `npm test -- tests/integration/indicadores.test.js` → 8/10. Fallo: `cumplimiento_fra_pct=0` (esperado 100) y `cumplimiento_resolucion_pct=0` (esperado 50).
+
+**Diagnóstico.** La query SELECT devolvía `c.objetivo_primera_atencion_min`, pero `calcularIndicadoresTicket` leía `ticket.cola_objetivo_primera_atencion_min` (nombre documentado en §Fórmulas). El mismatch silencioso hacía `objFRA=undefined` → `cumple_fra=null` → el agregador `cumplimiento()` filtraba `cumple_resolucion !== null` y no encontraba ningún ticket evaluable → `null` → `0%`.
+
+**Corrección.** Alias en SQL:
+
+```sql
+c.objetivo_primera_atencion_min AS cola_objetivo_primera_atencion_min,
+c.objetivo_resolucion_min      AS cola_objetivo_resolucion_min,
+```
+
+Re-verificación. 9/10 → ver Ciclo 8 → 10/10.
+
+### Ciclo 8 — Fixture inconsistente en P17
+
+**Objetivo.** Verificar matemática exacta de resolución neta en ticketA.
+
+**Ejecución.** npm test -- tests/integration/indicadores.test.js → 9/10. Fallo: resolucion_neto_min=60 (esperado 78–82).
+
+**Diagnóstico.** Comentario del test decía raw 110 min - 30 pausa = 80 min, pero fixture usaba creadoMin: 120, resueltoMin: 30 → raw = 90 min, no 110. Con pausa 30 → 60. El test se contradecía.
+
+**Corrección.** Fixture resueltoMin: 10 → raw 110; cierreMin: 5 → mantiene orden cierre < resolución. Net = 80.
+
+Re-verificación. 10/10.
+
 ---
 
 ## 5. Grafos (evidencia)

@@ -102,3 +102,16 @@ docker compose exec app npm run seed
 docker compose exec app npm run seed:colas
 docker compose exec app npm test -- tests/integration/eventos-incidentes.test.js
 ```
+
+
+### 2026-10-29 — Fase 8 (frontend + P17) verificada
+
+**Commit:** `<SHA>` · **Rama:** main
+
+```bash
+docker compose up --build -d
+docker compose exec app npm run migrate        # aplica 016
+docker compose exec app npm run seed
+docker compose exec app npm run seed:colas
+docker compose exec app npm test -- tests/integration/indicadores.test.js
+```

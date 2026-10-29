@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8"><title>Consola de agentes</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div id="app"></div>
+  <script src="/app.js"></script>
+  <script>
+    const $app = document.getElementById('app');
+    let colaActual = null;
+
+    async function render() {
+      const cols = await App.api('/colas?activo=true');
+      $app.innerHTML = `
+        ${App.header('Consola de agentes')}
+        <main>
+          <div class="card">
+            <h2>Mi cola</h2>
+            <select id="cola" onchange="colaActual=+this.value; cargarBandeja()">
+              <option value="">— Seleccionar cola —</option>
+              ${cols.map(c => `<option value="${c.id}">${c.codigo} — ${c.nombre}</option>`).join('')}
+            </select>
+            <button class="primary" onclick="tomarSiguiente()" style="margin-left:8px">Tomar siguiente</button>
+            <div id="err" class="error"></div>
+          </div>
+          <div class="card">
+            <h2>Tickets de la cola</h2>
+            <table id="tabla">
+              <thead><tr><th>Número</th><th>Título</th><th>Estado</th><th>Prioridad</th><th>Responsable</th><th>Acciones</th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </main>`;
+    }
+
+    async function tomarSiguiente() {
+      if (!colaActual) { document.getElementById('err').textContent = 'Seleccioná una cola'; return; }
+      document.getElementById('err').textContent = '';
+      try {
+        const t = await App.api(`/agente/colas/${colaActual}/tomar`, { method: 'POST' });
+        alert('Tomado: ' + t.numero);
+        cargarBandeja();
+      } catch (e) { document.getElementById('err').textContent = e.message; }
+    }
+
+    async function cargarBandeja() {
+      if (!colaActual) return;
+      const r = await App.api(`/tickets?cola_id=${colaActual}&limit=50`);
+      document.querySelector('#tabla tbody').innerHTML = r.items.map(t => `
+        <tr>
+          <td>${t.numero}</td>
+          <td>${t.titulo}</td>
+          <td>${App.badge(t.estado_codigo)}</td>
+          <td>${t.prioridad_codigo || '—'}</td>
+          <td>${t.responsable_id || '—'}</td>
+          <td>
+            <button onclick="atender(${t.id})">Atender</button>
+            <button onclick="resolver(${t.id})">Resolver</button>
+            <button onclick="cerrar(${t.id})">Cerrar</button>
+          </td>
+        </tr>`).join('') || '<tr><td colspan="6">Sin tickets</td></tr>';
+    }
+
+    async function atender(id) {
+      try { await App.api(`/tickets/${id}/atender`, { method: 'POST' }); cargarBandeja(); }
+      catch (e) { alert(e.message); }
+    }
+    async function resolver(id) {
+      const r = prompt('Resolución aplicada:');
+      if (!r) return;
+      try { await App.api(`/tickets/${id}/resolver`, { method: 'POST', body: JSON.stringify({ resolucion: r }) }); cargarBandeja(); }
+      catch (e) { alert(e.message); }
+    }
+    async function cerrar(id) {
+      try { await App.api(`/tickets/${id}/cerrar`, { method: 'POST' }); cargarBandeja(); }
+      catch (e) { alert(e.message); }
+    }
+
+    if (App.getToken()) render(); else location.href = '/';
+  </script>
+</body>
+</html>

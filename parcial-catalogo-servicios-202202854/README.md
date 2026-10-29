@@ -56,3 +56,11 @@ npm test
 ```
 
 Desde Docker ejecuta `docker compose exec app npm test` o `docker compose exec app npm run test:integration`. En host configura las variables `DB_*` o `POSTGRES_*` para el servidor de prueba. La suite fija `POSTGRES_TEST_DB=catalogo_test` y rechaza nombres que no terminen en `_test`.
+
+## Frontend
+
+El frontend es HTML+JS estático servido por Express (`public/`). Sin build step ni framework. Requiere rebuild tras cambios:
+
+```bash
+docker compose up --build -d
+```

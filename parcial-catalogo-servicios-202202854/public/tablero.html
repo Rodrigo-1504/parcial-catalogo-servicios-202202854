@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8"><title>Tablero de indicadores</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div id="app"></div>
+  <script src="/app.js"></script>
+  <script>
+    const $app = document.getElementById('app');
+
+    async function render() {
+      const cols = await App.api('/colas?activo=true');
+      $app.innerHTML = `
+        ${App.header('Tablero de indicadores')}
+        <main>
+          <div class="card">
+            <h2>Filtros</h2>
+            <select id="cola"><option value="">— Toda cola —</option>${cols.map(c => `<option value="${c.id}">${c.codigo}</option>`).join('')}</select>
+            <input id="desde" type="date" placeholder="Desde">
+            <input id="hasta" type="date" placeholder="Hasta">
+            <button class="primary" onclick="cargar()">Aplicar</button>
+          </div>
+          <div id="kpis"></div>
+          <div id="tablas"></div>
+        </main>`;
+      cargar();
+    }
+
+    async function cargar() {
+      const cola = document.getElementById('cola').value;
+      const desde = document.getElementById('desde').value;
+      const hasta = document.getElementById('hasta').value;
+      const params = new URLSearchParams();
+      if (cola) params.set('cola_id', cola);
+      if (desde) params.set('fecha_desde', desde);
+      if (hasta) params.set('fecha_hasta', hasta);
+
+      const r = await App.api('/indicadores/tablero?' + params.toString());
+      const k = r.kpis;
+
+      document.getElementById('kpis').innerHTML = `
+        <div class="card">
+          <div class="kpi"><div class="num">${k.tickets_abiertos}</div><div class="lbl">Tickets abiertos</div></div>
+          <div class="kpi"><div class="num">${k.tickets_resueltos}</div><div class="lbl">Resueltos</div></div>
+          <div class="kpi"><div class="num">${App.fmtMin(k.aging_promedio_abiertos_min)}</div><div class="lbl">Aging promedio (abiertos)</div></div>
+          <div class="kpi"><div class="num">${App.fmtMin(k.fra_promedio_min)}</div><div class="lbl">FRA promedio</div></div>
+          <div class="kpi"><div class="num">${App.fmtMin(k.resolucion_promedio_min)}</div><div class="lbl">Resolución promedio</div></div>
+          <div class="kpi"><div class="num">${k.cumplimiento_fra_pct ?? '—'}%</div><div class="lbl">Cumplimiento FRA</div></div>
+          <div class="kpi"><div class="num">${k.cumplimiento_resolucion_pct ?? '—'}%</div><div class="lbl">Cumplimiento resolución</div></div>
+          <div class="kpi"><div class="num">${k.tickets_pausados}</div><div class="lbl">Pausados</div></div>
+          <div class="kpi"><div class="num">${k.tickets_reaperturados}</div><div class="lbl">Reaperturados</div></div>
+        </div>`;
+
+      document.getElementById('tablas').innerHTML = `
+        ${tabla('Por cola', r.por_cola)}
+        ${tabla('Por proceso', r.por_proceso)}
+        ${tabla('Por prioridad', r.por_prioridad)}
+        ${tabla('Por estado', r.por_estado)}`;
+    }
+
+    function tabla(titulo, filas) {
+      return `<div class="card"><h3>${titulo}</h3>
+        <table>
+          <thead><tr><th>Código</th><th>Total</th><th>Abiertos</th><th>Resueltos</th><th>FRA prom.</th><th>Res. prom.</th><th>Cumplimiento</th></tr></thead>
+          <tbody>${filas.map(f => `
+            <tr>
+              <td>${f.codigo}</td>
+              <td>${f.total}</td>
+              <td>${f.abiertos}</td>
+              <td>${f.resueltos}</td>
+              <td>${App.fmtMin(f.fra_promedio_min)}</td>
+              <td>${App.fmtMin(f.resolucion_promedio_min)}</td>
+              <td>${f.cumplimiento_pct ?? '—'}%</td>
+            </tr>`).join('') || '<tr><td colspan="7">Sin datos</td></tr>'}</tbody>
+        </table></div>`;
+    }
+
+    if (App.getToken()) render(); else location.href = '/';
+  </script>
+</body>
+</html>

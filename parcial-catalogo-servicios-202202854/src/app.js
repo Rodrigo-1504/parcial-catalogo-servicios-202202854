@@ -3,9 +3,13 @@ const authMiddleware = require('./middleware/auth');
 const authRoutes = require('./routes/auth');
 const orgRoutes = require('./routes/organization');
 const serviciosRoutes = require('./routes/servicios');
+const path = require('path');
 
 const app = express();
 app.use(express.json());
+
+app.use(express.static(path.join(__dirname, '..', 'public')));
+
 app.use('/auth', authRoutes);
 
 app.get('/health', (req, res) => {
@@ -24,6 +28,9 @@ app.use(require('./routes/tickets'));
 app.use(require('./routes/eventos'));
 app.use(require('./routes/incidentes'));
 app.use(require('./routes/notificaciones'));
+app.use(require('./routes/indicadores'));
+app.use(require('./routes/faq'));
+app.use(require('./routes/pausas'));
 
 app.use((req, res) => {
   res.status(404).json({ error: 'Recurso no encontrado' });

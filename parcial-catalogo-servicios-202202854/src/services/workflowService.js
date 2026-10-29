@@ -87,6 +87,25 @@ class WorkflowService {
     }
 
     await repo.updateTicketState(ticketId, updates);
+
+    // Hook de pausas automáticas al entrar/salir de en_espera
+    try {
+      if (destinoCodigo === 'en_espera' && ticket.estado_codigo !== 'en_espera') {
+        await pool.query(
+          `INSERT INTO ticket_pausa (ticket_id, inicio, motivo) VALUES ($1, now(), $2)`,
+          [ticketId, 'Entrada a en_espera']
+        );
+      } else if (ticket.estado_codigo === 'en_espera' && destinoCodigo !== 'en_espera') {
+        await pool.query(
+          `UPDATE ticket_pausa SET fin = now() WHERE ticket_id = $1 AND fin IS NULL`,
+          [ticketId]
+        );
+      }
+    } catch (err) {
+      // No bloquear la transición si falla el registro de pausa
+      console.error('Error registrando pausa:', err.message);
+    }
+
     await repo.logBitacora({
       ticketId, actorId: user.id, accion: 'transicion',
       campo: 'estado_id', valorAnterior: ticket.estado_codigo, valorNuevo: destinoCodigo,

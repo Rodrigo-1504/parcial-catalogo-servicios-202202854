@@ -10,9 +10,8 @@ Commit: `<SHA>`
 Base: `catalogo_test`
 
 ```
-Test Suites: 9 passed, 9 total
-Tests:       57 passed, 57 total
-Time:        12.67 s
+Test Suites: 11 passed, 11 total
+Tests:       91 passed, 91 total
 ```
 
 | Suite | Tests | Estado |
@@ -26,6 +25,7 @@ Time:        12.67 s
 | `colas.test.js` | 9 (P06 × 4, P07 × 2, P08 × 3) | ✅ |
 | `workflow.test.js` | 14 (P09 × 7, P10 × 7) | ✅ |
 | `cmdb.test.js` | 6 (jerarquía + grafos + consulta) | ✅ |
+| `indicadores.test.js` | 10 (P17 × 10) | ✅ |
 
 ## B. Matriz R01–R11 (rúbrica)
 
@@ -63,7 +63,7 @@ Time:        12.67 s
 | P14 | Recorrido CI–servicio y ciclos | ✅ | `cmdb.test.js` grafos sin/con ciclo |
 | P15 | Cierre sin resolución, reapertura, bitácora | ✅ | `tickets.test.js` P15 (8 tests) |
 | P16 | Filtros + paginación con 5,000 dispositivos | ⏳ | Requiere P03 corrido |
-| P17 | Indicadores con pausas y abiertos | ⏳ | Fase 7 |
+| P17 | Indicadores con pausas y tickets abiertos | ✅ | `indicadores.test.js` (10 tests: 5 función pura, 5 HTTP con datos controlados A/B/C, niveles-soporte, reapertura) |
 | P18 | Reinicio sin pérdida | ⏳ | Probado manualmente con `up --build -d` en esta sesión |
 
 ## D. Fallos encontrados y correcciones (Fases 4–6)
@@ -78,10 +78,13 @@ Time:        12.67 s
 | FK `cmdb_clasificacion` bloquea `afterAll` | Cascada en `cmdb.test.js` | `session_replication_role=replica` en `afterAll` | 6/6 ✅ |
 | `WITH RECURSIVE` de P13 con múltiples `UNION` | `eventos-incidentes.test.js` P13 | BFS en JS con `Set` | 24/24 ✅ |
 | `ensureAdmin()` ausente en fixture | `eventos-incidentes.test.js` 24/24 fallos por 401 | `ensureAdmin()` idempotente en la BD activa | 24/24 ✅ |
+| Alias `cola_objetivo_*` en `tablero()` | P17 2/10 | Alias en SQL | 10/10 ✅ |
+| Fixture `ticketA` con `resueltoMin` inconsistente | P17 1/10 | `resueltoMin: 10` | 10/10 ✅ |
 
 ## E. Pendientes conocidos
 
 | Pendiente | Fase sugerida |
 |---|---|
-| P03, P16, P17 (generador 5,000 corrida dedicada, filtros paginados, indicadores) | Fase 8 |
-| `historial_ci` append-only + dashboard UI + portal + FAQ | Fase 8 |
+| `<select>` de tipos hardcodeados en `public/index.html` (IDs no ligados a `proceso_tipo_ticket`) | Fase 9 |
+| P03/P16 corrida dedicada del generador (5,000 dispositivos) | Fase 9 |
+| `historial_ci` append-only + UI de adjuntos/comentarios en el portal | Fase 9 |

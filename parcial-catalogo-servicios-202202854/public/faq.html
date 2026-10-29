@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8"><title>FAQ / Base de conocimientos</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div id="app"></div>
+  <script src="/app.js"></script>
+  <script>
+    const $app = document.getElementById('app');
+
+    async function render() {
+      const categorias = await App.api('/faq/categorias').catch(() => []);
+      $app.innerHTML = `
+        ${App.getToken() ? App.header('FAQ / Nivel 0') : '<header><strong>FAQ / Nivel 0</strong><nav><a href="/">Ingresar</a></nav></header>'}
+        <main>
+          <div class="card">
+            <h1>Base de conocimientos (nivel 0 — autoservicio)</h1>
+            <p>Consultá antes de crear un ticket. Si no encontrás respuesta, <a href="/">creá un ticket</a>.</p>
+            <p>
+              <input id="q" placeholder="Buscar…" style="width:60%">
+              <select id="cat"><option value="">Todas las categorías</option>${categorias.map(c => `<option>${c}</option>`).join('')}</select>
+              <button class="primary" onclick="buscar()">Buscar</button>
+            </p>
+          </div>
+          <div id="resultados"></div>
+        </main>`;
+      buscar();
+    }
+
+    async function buscar() {
+      const q = document.getElementById('q').value.trim();
+      const cat = document.getElementById('cat').value;
+      const params = new URLSearchParams();
+      if (q) params.set('search', q);
+      if (cat) params.set('categoria', cat);
+      const arts = await App.api('/faq?' + params.toString());
+      document.getElementById('resultados').innerHTML = arts.map(a => `
+        <div class="card">
+          <h3>${a.titulo}</h3>
+          <p><span class="badge">${a.categoria || 'General'}</span></p>
+          <p>${a.contenido}</p>
+        </div>`).join('') || '<div class="card">Sin resultados.</div>';
+    }
+
+    render();
+  </script>
+</body>
+</html>

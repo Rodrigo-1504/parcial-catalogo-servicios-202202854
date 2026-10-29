@@ -353,6 +353,10 @@ class TicketService {
     const estado = await repo.findEstadoByCodigo('reabierto');
     await repo.updateFields(ticketId, {
       estado_id: estado.id,
+      fecha_resolucion: null,
+      fecha_cierre: null,
+      resolucion: null,
+      reaperturas: (ticket.reaperturas || 0) + 1,
       fecha_actualizacion: new Date(),
     });
     await repo.logBitacora({ ticketId, actorId: user.id, accion: 'reabierto', campo: 'estado_id', valorAnterior: 'cerrado', valorNuevo: 'reabierto', motivo: String(motivo).trim() });

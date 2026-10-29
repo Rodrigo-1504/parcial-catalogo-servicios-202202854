@@ -479,3 +479,14 @@ docker compose up --build -d \
   | grep -qE '^2[0-9]$' \
   && echo OK
 ```
+
+### Tablas de Fase 8 `[Act. 4]`
+
+| Tabla | Columnas clave | Origen |
+|---|---|---|
+| `ticket_pausa` | `id`, `ticket_id`, `inicio`, `fin` (NULL = abierta), `motivo` | AGREGADO (Fase 8) |
+| `ticket.reaperturas` | `INT NOT NULL DEFAULT 0` | AGREGADO (Fase 8) |
+| `nivel_soporte_config` | `nivel_04`, `nombre_04`, `nivel_03`, `nombre_03`, `siguiente_escalamiento`, `descripcion` | **Decisión del proyecto** (reconcilia diap. 11 ↔ 12–13 de Lección 25) |
+| `faq_articulo` | `id`, `titulo` (UNIQUE), `contenido`, `categoria`, `publicado` | AGREGADO (Fase 8, nivel 0) |
+
+**Nota de reconciliación**: `nivel_04 ∈ {0..4}` reproduce la diapositiva 11; `nivel_03 ∈ {0..3}` reproduce las diapositivas 12–13. Los niveles `2 Soporte Técnico` y `3 Ingenieros` de 0–4 colapsan a `2 Ingenieros` de 0–3; `4 Externo` ↔ `3 Proveedores`. La tabla es **decisión del proyecto**, no transcripción literal.

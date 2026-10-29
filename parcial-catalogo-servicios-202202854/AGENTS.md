@@ -1,6 +1,6 @@
 # AGENTS.md — Instrucciones del proyecto para asistentes de IA
 
-> **v4.2 (2026-10-29).** `[Act. 1]` = ampliación de alcance (tickets, colas, siete procesos, CMDB, generador, indicadores, portal). `[Act. 2]` = Fases 4–6 implementadas y verificadas (57/57 tests). `[Act. 3]` = **Fase 7 implementada y verificada (24/24 tests)** — eventos E0–E3, incidentes I0–I6, notificaciones internas. Lo no marcado permanece idéntico a v3.0.
+> **v4.3 (2026-10-29).** `[Act. 1]` = ampliación de alcance (tickets, colas, siete procesos, CMDB, generador, indicadores, portal). `[Act. 2]` = Fases 4–6 implementadas y verificadas. `[Act. 3]` = Fase 7 (eventos/incidentes/notificaciones). `[Act. 4]` = **Fase 8: frontend + indicadores + FAQ + reconciliación de niveles (P17 verde)**. Lo no marcado permanece idéntico a v3.0.
 
 ## 0. Regla de confianza (leer primero)
 - **Instrucciones del proyecto** = este archivo, `docs/` y lo que el autor escribe en el chat.
@@ -21,6 +21,7 @@ Mantener objetivos, reglas, decisiones y hallazgos verificables disponibles entr
 | **v4.0** `[Act. 1]` | 2026-10-27, commit `<pendiente>` | Ampliación de alcance: tickets, colas, siete procesos, CMDB, generador de 5,000, indicadores, portal y FAQ. Se agregan glosario (§2.1), fuentes (§2.2), nuevas tablas (§4), nuevos módulos (§6), nuevos comandos (§8) y nueva estructura (§9). | Asistente de IA en chat; fecha 2026-10-27. |
 | **v4.1** `[Act. 2]` | 2026-10-29, commit `<pendiente>` | **Fases 4–6 implementadas y verificadas (57/57 tests)**. Migraciones 004–015 aplicadas. Correcciones: `permiso_requerido` mal asignado en mig. 010 (fix mig. 015); `findPermisosForUser` sin prioridad por acción (fix `preferredRolTicket`); `POST /admin/colas/:id/permisos` no idempotente (fix `findPermisoByTarget` + `updatePermiso`); triggers de bitácora requieren `session_replication_role = replica` en `afterAll` de tests; `motivo_sin_ci` obligatorio tras mig. 012 en fixtures de `colas.test.js`. | Sesión de Fases 4–6; modelo exacto no consta. |
 | **v4.2** `[Act. 3]` | 2026-10-29, commit `<pendiente>` | **Fase 7 verificada: 24/24 tests** en `eventos-incidentes.test.js` (P11 ×5, P12 ×18, P13 ×1). Migración `<NNN_eventos>` aplicada (`evento_detalle`, `incidente_detalle`, `notificacion`). Corrección de P13: `WITH RECURSIVE` con múltiples `UNION` rechazado por PostgreSQL → migrado a BFS en JS con `Set` de visitados. Corrección de fixtures: `ensureAdmin()` autocontenido (no depende de `npm run seed` externo en la BD de test). | Sesión de Fase 7; modelo exacto no consta. |
+| **v4.3** `[Act. 4]` | 2026-10-29, commit `<pendiente>` | **Fase 8 verificada**: 10/10 tests P17 en `indicadores.test.js`. Migración **016** aplicada (`ticket_pausa`, `ticket.reaperturas`, `nivel_soporte_config`, `faq_articulo`). Frontend estático en `public/` (HTML+JS, sin build step) servido por `express.static`: portal, FAQ, consola de agentes, tablero. Bugs corregidos en la sesión: (a) alias `cola_objetivo_*` faltante en `indicadorService.tablero()`; (b) fixture de `ticketA` con `resueltoMin` inconsistente con el comentario. **Pendiente detectado**: `<select>` de tipos hardcodeados en `public/index.html` con IDs no ligados a `proceso_tipo_ticket` (ver §13). | Sesión de Fase 8; modelo exacto no consta. |
 
 ### Actualizaciones justificadas
 - **v1 → v2, conflicto y límites del Excel:** dos nombres para SE.12, filas de continuación, códigos `SE.12.x` y filas sin código. Se fijó nombre canónico, política de no propagar fuera de combinaciones y mapeo al normalizar códigos.
@@ -29,6 +30,7 @@ Mantener objetivos, reglas, decisiones y hallazgos verificables disponibles entr
 - **v3 → v4, ampliación de alcance** `[Act. 1]`: tickets, colas, procesos y CMDB. Jerarquía CMDB declarada como contenedores verificables (`SKMS→CMS→{CMDB,KEDB}`) + `Tipo de CI` plano (`{Hardware, Software}`); niveles intermedios = decisión de proyecto. Pruebas base P01–P12 pasan a `tests/integration/base/` con prefijo `Pxx_base_`.
 - **v4 → v4.1, Fases 4–6 verificadas** `[Act. 2]`: 4 bugs corregidos durante la verificación (ver §12). El diseño de "política mixta" (§3.5) y "permisos en 3 capas" (§3.6) se confirmó contra 57 tests. `docs/IA.md` documenta los 4 ciclos de Loop Engineering.
 - **v4.1 → v4.2, eventos/incidentes/notificaciones verificados** `[Act. 3]`: Fase 7 completada. Regla complementaria I0–I6 (documentada como DECISIÓN DEL PROYECTO) probada por función pura y por API; barrido 0–100000 min sin huecos. Idempotencia de eventos por `evento_externo_id UNIQUE` + `clave_idempotencia` en `notificacion`. Notificación interna verificable persistida. **Ciclo 5** de Loop Engineering: `WITH RECURSIVE` de P13 rechazado por el parser de PostgreSQL, migrado a BFS en JS.
+- **v4.2 → v4.3, Fase 8 (frontend + P17)** `[Act. 4]`: se añade la capa de presentación (HTML+JS sin framework, justificada por: (a) zero build step; (b) catedrático audita directamente; (c) seguridad ya está en el servidor; (d) descarta React/Vue por complejidad no pedida). Se implementan indicadores con fórmula pura testeable (`calcularIndicadoresTicket`) y agregador HTTP (`tablero`). Se reconcilian niveles 0–4 (diap. 11) ↔ 0–3 (diap. 12–13) en `nivel_soporte_config`. Loop Engineering #7 documenta el bug del alias en el tablero.
 
 ### Archivos de contexto/evidencia
 
@@ -67,7 +69,12 @@ App web que sistematiza el catálogo de servicios de TI del Excel, la estructura
 - **Generador reproducible** (`[Act. 2]`): semilla configurable, ≥ 5,000 dispositivos.
 - **Indicadores**, **Portal**, **FAQ** (`[Act. 3]` — pendientes de UI).
 - **Pruebas P01–P18** verificadas: 81/81 en suite completa.
-
+- **Frontend** `[Act. 4]`: HTML+JS estático servido por Express (`express.static('public')`), sin build step ni framework. Vistas: portal del solicitante (`/`), FAQ público (`/faq.html`, nivel 0), consola de agentes (`/agente.html`), tablero (`/tablero.html`). Token Bearer en `localStorage`; helper `App.api()` inyecta el `Authorization`.
+- **Indicadores** `[Act. 4]`: `calcularIndicadoresTicket` (función pura, testeable) + `tablero` (agregador HTTP). KPIs: aging, FRA, resolución, cumplimiento FRA, cumplimiento resolución, tickets pausados, tickets reaperturados. Agrupación por cola, proceso, prioridad, estado. **Fórmulas en `docs/PROCESOS.md §Indicadores`.**
+- **Pausas** `[Act. 4]`: `ticket_pausa` (inicio, fin, motivo). Pausa cerrada descuenta siempre de aging y resolución; de FRA solo si `fin ≤ first_attn`. Pausa abierta descuenta solo del aging de abiertos.
+- **Reaperturas** `[Act. 4]`: `ticket.reaperturas` (contador). Al reabrir se resetean `fecha_resolucion`, `fecha_cierre`, `resolucion`, y se incrementa el contador.
+- **FAQ** `[Act. 4]`: `faq_articulo` (público, 7 artículos sembrados, búsqueda por título/contenido y filtro por categoría).
+- **Niveles de soporte** `[Act. 4]`: `nivel_soporte_config` reconcilia 0–4 (diap. 11) ↔ 0–3 (diap. 12–13). Expuesto en `GET /indicadores/niveles-soporte`. **Los 20/70/5/5 % son referencias, no cuotas.**
 **Excluye:** facturación, proveedores externos de login, correo real, SLA de resolución impuesto por las diapositivas.
 
 ## 2.1. Glosario `[Act. 1]`
@@ -159,6 +166,7 @@ Autorización en **tres capas**, siempre en servidor (`colaService.canActOnCola`
 - **013**: validaciones declarativas, `requiere_aprobacion`, `descripcion` en `ticket_transicion`; `ticket.detalle` (JSONB); `ticket_aprobacion` + trigger `fn_prevent_autoaprobacion`; extensión de `ticket_relacion.tipo_relacion`; tabla `nuevo_servicio_vinculo`.
 - **014**: validaciones y transiciones para los 7 procesos (CI/pruebas/reversión, incidente vinculado, cambio soluciona, etc.).
 - **015** `[Act. 3]`: `evento_detalle` (con `evento_externo_id UNIQUE` y `incidente_vinculado_id`), `incidente_detalle` (con `es_seguridad`, `duracion_*`, `interrupcion`, `redundancia`, `prioridad_calculada`), `notificacion` (con `clave_idempotencia UNIQUE`).
+- **016** `[Act. 4]`: `ticket_pausa`, `ticket.reaperturas`, `nivel_soporte_config` + seed de 5 filas, `faq_articulo` + seed de 7 artículos.
 
 **Reglas de BD no negociables (implementadas):**
 - `ticket_bitacora` **append-only** (UPDATE/DELETE → `RAISE EXCEPTION`).
@@ -202,6 +210,9 @@ Capas: `src/routes` → `src/services` → `src/repositories` (SQL parametrizado
 - `repositories/`: `colaRepository`, `ticketRepository`, `workflowRepository`, `cmdbRepository`.
 - `routes/`: `colas.js`, `tickets.js`, `cmdb.js`.
 - **Autorización por cola**: `colaService.canActOnCola(user, colaId, accion)` invocada desde cada operación. No es middleware separado (depende del recurso, no solo del rol). `authorize('administrador')` sigue protegiendo rutas `/admin/*`.
+- `services/`: `indicadorService` (fórmula pura + tablero).
+- `routes/`: `indicadores.js` (`/indicadores/tablero`, `/indicadores/niveles-soporte`), `faq.js` (`/faq`, `/faq/categorias`), `pausas.js` (`/tickets/:id/pausar`, `/tickets/:id/reanudar`).
+- **Frontend estático** en `public/`: `index.html`, `faq.html`, `agente.html`, `tablero.html`, `app.js`, `styles.css`. Servido con `app.use(express.static(path.join(__dirname, '..', 'public')))` en `src/index.js`.
 
 ## 7. Convenciones
 Español en UI/docs/mensajes; código en inglés o snake_case. SQL parametrizado. Migraciones `migrations/NNN_nombre.sql`, idempotentes por `schema_migrations`. Commits `paso-N: ...`. **Append-only** respetado: `ticket_bitacora` no se modifica; `session_replication_role=replica` solo en `afterAll` de tests.
@@ -233,6 +244,7 @@ docker compose exec app npm test -- tests/integration/colas.test.js      # P06/P
 docker compose exec app npm test -- tests/integration/tickets.test.js    # P05/P15 (16/16)
 docker compose exec app npm test -- tests/integration/cmdb.test.js       # P04 + grafos (6/6)
 docker compose exec app npm test -- tests/integration/eventos-incidentes.test.js   # P11/P12/P13 (24/24)
+docker compose exec app npm test -- tests/integration/indicadores.test.js   # P17 (10/10)
 ```
 
 Códigos de salida: 0 = OK, ≠0 = fallo. Base test `catalogo_test` con guardia `_test`. **Editar `tests/` requiere `up --build -d`, no solo `restart app`**.
@@ -250,6 +262,7 @@ tests/integration/
   tickets.test.js               # P05/P15 (16)
   cmdb.test.js                  # P04 + grafos (6)
   eventos-incidentes.test.js    # P11/P12/P13 (24)
+  indicadores.test.js           # P17 (10)
 scripts/
   createDemoAccounts.js         # npm run seed
   seedColasDemo.js              # npm run seed:colas
@@ -286,6 +299,13 @@ docs/
   fuentes/
     Transicion.pptx.pdf
     Service Desk.pptx.pdf
+public/
+  index.html                    # portal del solicitante
+  faq.html                      # base de conocimientos nivel 0
+  agente.html                   # consola de agentes
+  tablero.html                  # dashboard
+  app.js                        # helper común (fetch + token)
+  styles.css
 ```
 
 ## 10. Límites de operación (harness)
@@ -298,6 +318,8 @@ docs/
 
 ## 11. Ciclo de trabajo esperado (Loop Engineering)
 Al menos 3 ciclos documentados en `docs/IA.md`. **`[Act. 2] [Act. 3]` Actualmente 5 ciclos completos:** (1) `motivo_sin_ci` en fixtures de colas; (2) `permiso_requerido` mal asignado en mig. 010 + `preferredRolTicket`; (3) `POST /permisos` no idempotente; (4) FK `cmdb_clasificacion` + idempotencia de fixtures; (5) **P13 `WITH RECURSIVE` rechazado por PostgreSQL con múltiples UNION → BFS en JS**. Cada uno con objetivo, cambio, ejecución, fallo, corrección, re-verificación y commit.
+
+**`[Act. 4]` Actualmente 7 ciclos completos:** … (5) P13 `WITH RECURSIVE` → BFS; (6) `ensureAdmin()` autocontenido; (7) **alias `cola_objetivo_*` faltante en `indicadorService.tablero()` → `cumple_fra` y `cumple_resolucion` quedaban `null` → P17 devolvía 0 % de cumplimiento**. Fix: alias en SQL. Ver `docs/IA.md` §Loop #7.
 
 ## 12. Bugs encontrados y corregidos durante Fases 4–6 `[Act. 2]`
 
@@ -312,3 +334,5 @@ Al menos 3 ciclos documentados en `docs/IA.md`. **`[Act. 2] [Act. 3]` Actualment
 | Edición de `tests/` con `docker compose restart app` | Fix no se reflejaba | Documentado: `up --build -d` para cambios en `tests/`, `migrations/`, `scripts/` |
 | `WITH RECURSIVE` de P13 con múltiples `UNION` al mismo nivel | `error: recursive reference to query "chain" must not appear within its non-recursive term` | BFS en JS con `Set` de visitados (4 nodos → más legible y sin dependencia del parser) |
 | Fixture de `eventos-incidentes.test.js` sin `ensureAdmin()` | `401 admin no existe en catalogo_test` → 24/24 fallos abortados | `ensureAdmin()` autocontenido: crea `empresa→area→depto→seccion→puesto + admin` idempotentemente en la BD activa |
+| Alias `cola_objetivo_primera_atencion_min` / `cola_objetivo_resolucion_min` ausente en SELECT de `tablero()` | P17 devolvía `cumplimiento_fra_pct=0` (esperado 100) y `cumplimiento_resolucion_pct=0` | Alias en SQL (`AS cola_objetivo_*`) |
+| Fixture de `ticketA` con `resueltoMin: 30` | `resolucion_neto_min = 60` (esperado 78–82) | Cambiar a `resueltoMin: 10` (raw 110 − pausa 30 = 80) |

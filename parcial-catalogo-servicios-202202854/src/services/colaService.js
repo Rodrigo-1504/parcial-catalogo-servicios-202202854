@@ -37,7 +37,8 @@ class ColaService {
       if (required && !rolesTicket.includes(required)) {
         throw new ColaServiceError(403, `Requiere rol operativo '${required}' (rol base consulta no basta)`);
       }
-      const permisos = await repo.findPermisosForUser(user.id, colaId, rolesTicket);
+      const requiredRolTicket = ROL_TICKET_REQUIRED[accion] || null;
+      const permisos = await repo.findPermisosForUser(user.id, colaId, rolesTicket, requiredRolTicket);
       if (!permisos || !permisos[FLAG_MAP[accion]]) {
         throw new ColaServiceError(403, `Sin permiso '${accion}' en esta cola`);
       }
@@ -153,9 +154,11 @@ class ColaService {
     const cola = await repo.findById(colaId);
     if (!cola) throw new ColaServiceError(404, 'Cola no encontrada');
 
-    const provided = ['rol', 'usuario_id', 'rol_ticket_id'].filter(k => target[k] !== undefined && target[k] !== null);
+    const provided = ['rol', 'usuario_id', 'rol_ticket_id']
+      .filter(k => target[k] !== undefined && target[k] !== null);
     if (provided.length !== 1) {
-      throw new ColaServiceError(400, 'Debe especificar exactamente uno de: rol, usuario_id, rol_ticket_id');
+      throw new ColaServiceError(400,
+        'Debe especificar exactamente uno de: rol, usuario_id, rol_ticket_id');
     }
 
     const normalized = {};
@@ -179,6 +182,13 @@ class ColaService {
         throw new ColaServiceError(400, `rol_ticket '${target.rol_ticket_id}' no existe`);
       }
     }
+
+    // NUEVO: si ya existe un permiso para el mismo target → UPDATE idempotente
+    const existente = await repo.findPermisoByTarget(colaId, normalized);
+    if (existente) {
+      return repo.updatePermiso(existente.id, flags || {});
+    }
+
     return repo.createPermiso(colaId, normalized, flags || {});
   }
 

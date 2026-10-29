@@ -3,6 +3,7 @@ const router = express.Router();
 const authMiddleware = require('../middleware/auth');
 const upload = require('../middleware/upload');
 const svc = require('../services/ticketService');
+const workflowSvc = require('../services/workflowService');
 
 const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
 const id = (v) => parseInt(v, 10);
@@ -73,6 +74,40 @@ router.get('/tickets/:id/adjuntos/:aid/download', authMiddleware, wrap(async (re
     `attachment; filename="${String(att.nombre_original).replace(/["\r\n]/g, '_')}"`);
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.sendFile(att.absolute_path);
+}));
+
+// ---------- Transición genérica ----------
+router.post('/tickets/:id/transicion', authMiddleware, wrap(async (req, res) => {
+  const { destino_codigo, detalle, motivo, evidencias } = req.body;
+  if (!destino_codigo) return res.status(400).json({ message: 'destino_codigo requerido' });
+  res.json(await workflowSvc.transition(req.user, id(req.params.id), destino_codigo, {
+    detalle, motivo, evidencias,
+  }));
+}));
+
+// ---------- Aprobaciones ----------
+router.post('/tickets/:id/aprobar', authMiddleware, wrap(async (req, res) => {
+  res.json(await workflowSvc.aprobar(req.user, id(req.params.id), req.body || {}));
+}));
+router.post('/tickets/:id/rechazar', authMiddleware, wrap(async (req, res) => {
+  res.json(await workflowSvc.rechazar(req.user, id(req.params.id), req.body || {}));
+}));
+
+// ---------- Vínculos ticket ↔ ticket ----------
+router.post('/tickets/:id/vincular', authMiddleware, wrap(async (req, res) => {
+  res.status(201).json(await workflowSvc.vincular(req.user, id(req.params.id), req.body));
+}));
+
+// ---------- Nuevo servicio (crear o vincular) ----------
+router.post('/tickets/:id/nuevo-servicio', authMiddleware, wrap(async (req, res) => {
+  res.status(201).json(await workflowSvc.vincularServicio(req.user, id(req.params.id), req.body));
+}));
+
+// ---------- Estados disponibles para el usuario ----------
+router.get('/tickets/:id/transiciones', authMiddleware, wrap(async (req, res) => {
+  const ticket = await svc.getById(req.user, id(req.params.id));
+  const wfRepo = require('../repositories/workflowRepository');
+  res.json(await wfRepo.listNextStates(ticket.proceso_id, ticket.estado_codigo));
 }));
 
 module.exports = router;

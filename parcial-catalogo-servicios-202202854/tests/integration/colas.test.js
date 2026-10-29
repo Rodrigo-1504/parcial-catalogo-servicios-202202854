@@ -144,30 +144,25 @@ async function crearCola(codigo, procesoCodigo) {
 }
 
 async function crearTicket(colaId, prioridadCodigo = 'media') {
-  if (!colaId) throw new Error(`crearTicket: colaId inválido (${colaId})`);
-  const { rows: u } = await pool.query(`SELECT id FROM usuario WHERE login = 'admin' LIMIT 1`);
+  const { rows: u } = await pool.query(
+    `SELECT id FROM usuario WHERE login = 'admin' LIMIT 1`
+  );
   if (!u[0]) throw new Error('crearTicket: usuario admin no existe');
-
   const { rows } = await pool.query(
     `INSERT INTO ticket (titulo, descripcion, solicitante_id, creador_id,
                          tipo_ticket_id, proceso_id, cola_id, estado_id,
-                         prioridad_id, canal_id)
+                         prioridad_id, canal_id, motivo_sin_ci)
      SELECT $1, 'test', $2, $2,
-            (SELECT id FROM tipo_ticket WHERE codigo='incidente'),
+            (SELECT id FROM tipo_ticket WHERE codigo = 'incidente'),
             c.proceso_id, c.id,
-            (SELECT id FROM ticket_estado WHERE codigo='nuevo'),
-            (SELECT id FROM ticket_prioridad WHERE codigo=$3),
-            (SELECT id FROM ticket_canal WHERE codigo='portal')
+            (SELECT id FROM ticket_estado WHERE codigo = 'nuevo'),
+            (SELECT id FROM ticket_prioridad WHERE codigo = $3),
+            (SELECT id FROM ticket_canal WHERE codigo = 'portal'),
+            'fixture colas.test (sin CI)'
        FROM cola c WHERE c.id = $4
      RETURNING id, numero`,
     [`Ticket test ${ts}`, u[0].id, prioridadCodigo, colaId]
   );
-  if (!rows[0]) {
-    throw new Error(
-      `crearTicket: INSERT sin resultado (colaId=${colaId}, prioridad=${prioridadCodigo}). ` +
-      `Verifique que cola exista y prioridad/canal/estado/tipo_ticket estén seedeados.`
-    );
-  }
   return rows[0].id;
 }
 

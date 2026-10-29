@@ -428,3 +428,26 @@ silencioso.
 - `AGENTS.md` 3.5, 3.6 — política de asignación y permisos (resumen ejecutivo).
 - `tests/integration/colas.test.js` — P06, P07, P08.
 - `tests/integration/tickets.test.js` — P05, P15.
+
+## Mapeo procesos ↔ tipos de ticket (Lección 25, slide 14)
+
+| Proceso | Tipo (slide 14) | Subtipo | Notas |
+|---|---|---|---|
+| `nuevos_servicios` | `requisicion_servicio` | `nuevo_servicio` | Al aprobar crea o vincula servicio del catálogo sin duplicar |
+| `cambios` | `solicitud_cambio` | — | Requiere CI afectados, plan de pruebas y reversión antes de aprobación; no ejecuta sin aprobación |
+| `incidentes` | `incidente` | — | Clasificación I0–I6 obligatoria |
+| `eventos` | `evento` | — | E0–E3; E2/E3 crean/vinculan incidente |
+| `problemas` | `problema` | — | Vincula incidentes (`causa`) y cambio que corrige (`soluciona`) |
+| `accesos` | `solicitud_acceso` | — | Aprobador ≠ solicitante (trigger BD + servicio) |
+| `servicios_tecnologia` | `requisicion_servicio` | `servicio_tecnologia` | Solicitud sobre servicio existente; distinto de nuevos_servicios e incidentes |
+
+## Matriz de reglas duras
+
+| Regla | Proceso | Mecanismo |
+|---|---|---|
+| Cambio no ejecuta sin aprobación | `cambios` | `ticket_transicion.requiere_aprobacion = true` (mig. 014) + validación en `_runProcessSpecificRules` |
+| Aprobador ≠ solicitante | `accesos` | `trigger fn_prevent_autoaprobacion` (mig. 013) + check en `aprobar()` |
+| Nuevo servicio sin duplicar | `nuevos_servicios` | `nuevo_servicio_vinculo` + check UNIQUE code en `vincularServicio` |
+| Problema vincula incidentes y cambio | `problemas` | validaciones `__incidente_vinculado` y `__cambio_soluciona` (mig. 014) |
+| Cambio exige CI + pruebas + reversión | `cambios` | validaciones declarativas `detalle.ci_afectados`, `plan_pruebas`, `plan_reversion` (mig. 014) |
+| Transición inválida = 4xx sin cambio | todos | `findTransition()` ANTES de `UPDATE` (workflowService) |

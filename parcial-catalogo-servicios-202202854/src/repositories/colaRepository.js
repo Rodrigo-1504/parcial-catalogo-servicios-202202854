@@ -122,6 +122,22 @@ class ColaRepository {
     return rows[0] || null;
   }
 
+  async findPermisoByTarget(colaId, target) {
+    let query, params;
+    if (target.rol) {
+      query = `SELECT * FROM cola_permiso WHERE cola_id = $1 AND rol = $2 LIMIT 1`;
+      params = [colaId, target.rol];
+    } else if (target.usuario_id) {
+      query = `SELECT * FROM cola_permiso WHERE cola_id = $1 AND usuario_id = $2 LIMIT 1`;
+      params = [colaId, target.usuario_id];
+    } else {
+      query = `SELECT * FROM cola_permiso WHERE cola_id = $1 AND rol_ticket_id = $2 LIMIT 1`;
+      params = [colaId, target.rol_ticket_id];
+    }
+    const { rows } = await pool.query(query, params);
+    return rows[0] || null;
+  }
+
   async findRolTicketByCodigo(codigo) {
     const { rows } = await pool.query(
       `SELECT id, codigo FROM rol_ticket WHERE codigo = $1 AND activo = true`,
@@ -184,7 +200,8 @@ class ColaRepository {
    * Permiso efectivo para un usuario en una cola.
    * Prioridad: user-specific > rol_ticket > rol base.
    */
-  async findPermisosForUser(userId, colaId, rolesTicket = []) {
+  async findPermisosForUser(userId, colaId, rolesTicket = [], preferredRolTicket = null) {
+    // 1. Permiso específico del usuario (override total)
     const { rows: up } = await pool.query(
       `SELECT * FROM cola_permiso
         WHERE cola_id = $1 AND usuario_id = $2 AND activo = true LIMIT 1`,
@@ -192,6 +209,19 @@ class ColaRepository {
     );
     if (up[0]) return up[0];
 
+    // 2. Preferir el rol_ticket específico requerido por la acción
+    if (preferredRolTicket && rolesTicket.includes(preferredRolTicket)) {
+      const { rows: rtp } = await pool.query(
+        `SELECT cp.* FROM cola_permiso cp
+           JOIN rol_ticket rt ON rt.id = cp.rol_ticket_id
+          WHERE cp.cola_id = $1 AND rt.codigo = $2 AND cp.activo = true
+          LIMIT 1`,
+        [colaId, preferredRolTicket]
+      );
+      if (rtp[0]) return rtp[0];
+    }
+
+    // 3. Cualquier rol_ticket del usuario
     if (rolesTicket.length > 0) {
       const { rows: rtp } = await pool.query(
         `SELECT cp.* FROM cola_permiso cp
@@ -203,6 +233,7 @@ class ColaRepository {
       if (rtp[0]) return rtp[0];
     }
 
+    // 4. Rol base
     const { rows: userRow } = await pool.query(`SELECT rol FROM usuario WHERE id = $1`, [userId]);
     const rol = userRow[0]?.rol;
     if (!rol) return null;

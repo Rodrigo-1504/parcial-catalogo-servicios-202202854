@@ -14,21 +14,44 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  await pool.query(`DELETE FROM cmdb_relacion WHERE origen_ci_id IN (SELECT id FROM cmdb_ci WHERE codigo LIKE 'TEST_%')`);
-  await pool.query(`DELETE FROM cmdb_ci WHERE codigo LIKE 'TEST_%'`);
-  await pool.query(`DELETE FROM cmdb_clasificacion WHERE codigo LIKE 'TEST_%'`);
+  const client = await pool.connect();
+  try {
+    await client.query(`SET session_replication_role = replica;`);
+    try {
+      await client.query(
+        `DELETE FROM cmdb_relacion
+          WHERE origen_ci_id  IN (SELECT id FROM cmdb_ci WHERE codigo LIKE 'TEST_%')
+             OR destino_ci_id IN (SELECT id FROM cmdb_ci WHERE codigo LIKE 'TEST_%')`
+      );
+      await client.query(`DELETE FROM cmdb_ci WHERE codigo LIKE 'TEST_%'`);
+      await client.query(`DELETE FROM cmdb_clasificacion WHERE codigo LIKE 'TEST_%'`);
+    } finally {
+      await client.query(`SET session_replication_role = DEFAULT;`);
+    }
+  } finally {
+    client.release();
+  }
   await pool.end();
 });
 
 async function crearClasifBase() {
+  const { rows } = await pool.query(
+    `SELECT id FROM cmdb_clasificacion WHERE codigo = 'TEST_HW' LIMIT 1`
+  );
+  if (rows[0]) return rows[0].id;
+
+  const tipoId = (await pool.query(
+    `SELECT id FROM cmdb_tipo_ci WHERE codigo = 'Hardware'`
+  )).rows[0].id;
+
   const r = await request(app)
     .post('/admin/cmdb/clasificaciones')
     .set('Authorization', `Bearer ${tokenAdmin}`)
-    .send({
-      codigo: 'TEST_HW',
-      nombre: 'Hardware de prueba',
-      tipo_ci_id: (await pool.query(`SELECT id FROM cmdb_tipo_ci WHERE codigo='Hardware'`)).rows[0].id,
-    });
+    .send({ codigo: 'TEST_HW', nombre: 'Hardware de prueba', tipo_ci_id: tipoId });
+
+  if (r.status !== 201) {
+    throw new Error(`crearClasifBase falló: ${r.status} ${JSON.stringify(r.body)}`);
+  }
   return r.body.id;
 }
 
@@ -37,10 +60,16 @@ async function crearCI(codigo, clasifId) {
     .post('/admin/cmdb/ci')
     .set('Authorization', `Bearer ${tokenAdmin}`)
     .send({ codigo, nombre: `CI ${codigo}`, clasificacion_id: clasifId });
+  if (r.status !== 201) {
+    throw new Error(`crearCI(${codigo}) falló: ${r.status} ${JSON.stringify(r.body)}`);
+  }
   return r.body.id;
 }
 
 async function crearRel(origen, destino, tipo) {
+  if (!Number.isInteger(origen) || !Number.isInteger(destino)) {
+    throw new Error(`crearRel: ids inválidos (origen=${origen}, destino=${destino})`);
+  }
   return request(app)
     .post('/admin/cmdb/relaciones')
     .set('Authorization', `Bearer ${tokenAdmin}`)

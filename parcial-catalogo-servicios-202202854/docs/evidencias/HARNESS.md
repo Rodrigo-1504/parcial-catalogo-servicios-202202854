@@ -71,3 +71,34 @@
 - GET autenticado a `/catalogo/servicios-n2`: `total=46`, `pagina=1`, `limite=20`.
 - Después de `docker compose down` sin `-v` y `docker compose up -d`, el GET autenticado continuó devolviendo `total=46`; `docker compose exec app npm test` pasó las 5 suites y los 12 tests.
 - La verificación usó un nombre de proyecto y puertos locales aislados (`catalogo-compose-verify`, host app 3001/DB 54339), para no interferir con otros stacks. Se detiene con `docker compose down` y se conserva el volumen de esa verificación; no se ejecuta `down -v`.
+
+## Sesión 2026-10-29 — Fases 4–6 verificadas
+
+**Commit:** `<SHA al momento del commit>` · **Rama:** main
+
+### Comandos ejecutados
+
+```bash
+docker compose up --build -d
+docker compose exec app npm run migrate
+docker compose exec -e POSTGRES_TEST_DB=catalogo_test app npm run migrate
+docker compose exec app npm run seed
+docker compose exec -e POSTGRES_TEST_DB=catalogo_test app npm run seed
+docker compose exec app npm run seed:colas
+docker compose exec app npm run import -- data/CatalogoServicios.xlsx
+docker compose exec app npm test
+```
+
+### 2026-10-29 — Fase 7 (P11, P12, P13) verificada
+
+**Commit:** `<SHA>` · **Rama:** main
+
+#### Comandos ejecutados
+
+```bash
+docker compose up --build -d
+docker compose exec app npm run migrate
+docker compose exec app npm run seed
+docker compose exec app npm run seed:colas
+docker compose exec app npm test -- tests/integration/eventos-incidentes.test.js
+```

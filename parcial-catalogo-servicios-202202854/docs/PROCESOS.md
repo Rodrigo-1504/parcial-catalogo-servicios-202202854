@@ -451,3 +451,56 @@ silencioso.
 | Problema vincula incidentes y cambio | `problemas` | validaciones `__incidente_vinculado` y `__cambio_soluciona` (mig. 014) |
 | Cambio exige CI + pruebas + reversión | `cambios` | validaciones declarativas `detalle.ci_afectados`, `plan_pruebas`, `plan_reversion` (mig. 014) |
 | Transición inválida = 4xx sin cambio | todos | `findTransition()` ANTES de `UPDATE` (workflowService) |
+
+
+## Regla complementaria de duraciones — ⚠️ DECISIÓN DEL PROYECTO ⚠️
+
+La diapositiva 16 (Lección 25) presenta la tabla I0–I6 con **rótulos temporales que se solapan**
+(ej. "3 horas o menos" está contenido en "8 horas o menos") y deja **huecos** (no hay intervalo
+explícito entre "1 semana" e "1 mes"). **No se atribuye a la presentación** ninguna clasificación
+automática; la siguiente regla es **decisión del proyecto**, implementada en
+`src/services/duracionRules.js` y probada en P11/P12.
+
+### Tabla de mapeo (intervalos disjuntos)
+
+| Condición | Categoría |
+|---|---|
+| `es_seguridad = true` | **I6** (sin importar duración) |
+| `interrupcion = 'ninguna'` o `duracion = 0` | **I0** |
+| `0 < duracion <= 180 min` (≤ 3 h) | **I1** |
+| `180 < duracion <= 480 min` (≤ 8 h) | **I2** |
+| `480 < duracion <= 2880 min` (≤ 2 días) | **I3** |
+| `2880 < duracion <= 10080 min` (≤ 1 semana) | **I4** |
+| `duracion > 10080 min` | **I5** (incluye el hueco 1 semana–1 mes) |
+| `duracion = null / undefined` | **rechazo 400** (el cliente debe elegir manualmente) |
+
+### Casos de borde (pertenecen al límite superior, inclusive)
+
+| Duración exacta | Categoría |
+|---|---|
+| 0 min | I0 |
+| 180 min (3 h) | I1 |
+| 181 min (3 h + 1 min) | I2 |
+| 480 min (8 h) | I2 |
+| 481 min (8 h + 1 min) | I3 |
+| 2880 min (2 días) | I3 |
+| 2881 min (2 d + 1 min) | I4 |
+| 10080 min (1 semana) | I4 |
+| 10081 min (1 sem + 1 min) | I5 |
+| 43200 min (30 días) | I5 |
+| `null` | rechazo 400 |
+| cualquier duración con `es_seguridad=true` | I6 |
+
+### Justificación de los casos no cubiertos por el slide
+
+- **Solape I1/I2**: se resuelve por **límite superior**; el límite pertenece a la categoría
+  más restrictiva (menor número).
+- **Hueco (1 semana, 1 mes)**: se asigna a **I5** porque es la única categoría superior disponible
+  y la intención operativa de I4 es "hasta una semana". Documentado como decisión del proyecto.
+- **I6**: prevalece siempre por impacto en seguridad, **no por duración**.
+
+### Las duraciones NO son SLA
+
+Las categorías I0–I6 son **clasificaciones de impacto**, no objetivos de resolución. Un SLA de
+resolución, si existe, se configura en `cola.objetivo_resolucion_min` (por cola, migración 005) y
+es independiente de esta tabla.

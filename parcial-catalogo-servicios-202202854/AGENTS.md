@@ -23,6 +23,8 @@ Mantener objetivos, reglas, decisiones y hallazgos verificables disponibles entr
 | **v4.2** `[Act. 3]` | 2026-10-29, commit `<pendiente>` | **Fase 7 verificada: 24/24 tests** en `eventos-incidentes.test.js` (P11 ×5, P12 ×18, P13 ×1). Migración `<NNN_eventos>` aplicada (`evento_detalle`, `incidente_detalle`, `notificacion`). Corrección de P13: `WITH RECURSIVE` con múltiples `UNION` rechazado por PostgreSQL → migrado a BFS en JS con `Set` de visitados. Corrección de fixtures: `ensureAdmin()` autocontenido (no depende de `npm run seed` externo en la BD de test). | Sesión de Fase 7; modelo exacto no consta. |
 | **v4.3** `[Act. 4]` | 2026-10-29, commit `<pendiente>` | **Fase 8 verificada**: 10/10 tests P17 en `indicadores.test.js`. Migración **016** aplicada (`ticket_pausa`, `ticket.reaperturas`, `nivel_soporte_config`, `faq_articulo`). Frontend estático en `public/` (HTML+JS, sin build step) servido por `express.static`: portal, FAQ, consola de agentes, tablero. Bugs corregidos en la sesión: (a) alias `cola_objetivo_*` faltante en `indicadorService.tablero()`; (b) fixture de `ticketA` con `resueltoMin` inconsistente con el comentario. **Pendiente detectado**: `<select>` de tipos hardcodeados en `public/index.html` con IDs no ligados a `proceso_tipo_ticket` (ver §13). | Sesión de Fase 8; modelo exacto no consta. |
 | **v4.4** `[Act. 5]` | 2026-10-29, commit `<pendiente>` | **Fase 9 verificada: 104/104 tests**. Migraciones **017** (fix `permiso_requerido` de `en_analisis → en_aprobacion`) y **018** (`sesion.token VARCHAR(255) → TEXT`). Bugs corregidos: (a) JWT collision por `iat` en segundos → `jti: crypto.randomUUID()` en `authService.generateToken`; (b) `sesion.token` chico; (c) `p18` comparaba before/after del primer import; (d) `pool` sin `end()` en p03/p16/p18. Scripts `setup`/`validate`/`verify` en `package.json`. | Sesión de Fase 9. |
+| **v4.5** `[Act. 6]` | 2026-10-29, commit `<pendiente>` | **Fase 10: auditoría de seguridad**. Hallazgos F1–F8; 3 ciclos corregidos (C1 pausa en estado final, C2 tablero sin auth, C3 MIME spoofing). **Lección aprendida**: los tests negativos deben escribirse ANTES del parche para cada hallazgo de seguridad — de lo contrario el "verde" no prueba seguridad, solo prueba felicidad. Documentar `puede_administrar` como flag intencionalmente inalcanzable para `rol=consulta` (§3.6). | Sesión Fase 10. |
+
 
 ### Actualizaciones justificadas
 - **v1 → v2, conflicto y límites del Excel:** dos nombres para SE.12, filas de continuación, códigos `SE.12.x` y filas sin código. Se fijó nombre canónico, política de no propagar fuera de combinaciones y mapeo al normalizar códigos.
@@ -320,9 +322,20 @@ public/
 - Las pruebas aíslan sus datos. `session_replication_role = replica` solo dentro de `afterAll` de tests para bypass de triggers de bitácora/clasificación.
 
 ## 11. Ciclo de trabajo esperado (Loop Engineering)
-Al menos 3 ciclos documentados en `docs/IA.md`. **`[Act. 2] [Act. 3]` Actualmente 5 ciclos completos:** (1) `motivo_sin_ci` en fixtures de colas; (2) `permiso_requerido` mal asignado en mig. 010 + `preferredRolTicket`; (3) `POST /permisos` no idempotente; (4) FK `cmdb_clasificacion` + idempotencia de fixtures; (5) **P13 `WITH RECURSIVE` rechazado por PostgreSQL con múltiples UNION → BFS en JS**. Cada uno con objetivo, cambio, ejecución, fallo, corrección, re-verificación y commit.
 
-**`[Act. 4]` Actualmente 7 ciclos completos:** … (5) P13 `WITH RECURSIVE` → BFS; (6) `ensureAdmin()` autocontenido; (7) **alias `cola_objetivo_*` faltante en `indicadorService.tablero()` → `cumple_fra` y `cumple_resolucion` quedaban `null` → P17 devolvía 0 % de cumplimiento**. Fix: alias en SQL. Ver `docs/IA.md` §Loop #7.
+Al menos 3 ciclos documentados en `docs/IA.md`. **`[Act. 6]` Actualmente 11 ciclos completos:**
+(1) `motivo_sin_ci` en fixtures de colas;
+(2) `permiso_requerido` mal asignado en mig. 010 → mig. 017;
+(3) `POST /permisos` no idempotente;
+(4) FK `cmdb_clasificacion` + idempotencia de fixtures;
+(5) P13 `WITH RECURSIVE` → BFS en JS;
+(6) `ensureAdmin()` autocontenido;
+(7) alias `cola_objetivo_*` en `tablero()`;
+(8) fixture `ticketA` con `resueltoMin` inconsistente;
+(9) JWT collision por `iat` → `jti` + mig. 018 (`sesion.token TEXT`);
+(10) **auditoría F7** — pausa en estado final;
+(11) **auditoría F4** — tablero accesible a `consulta`;
+(12) **auditoría F3** — MIME spoofing en adjuntos.
 
 ## 12. Bugs encontrados y corregidos durante Fases 4–6 `[Act. 2]`
 
@@ -343,3 +356,9 @@ Al menos 3 ciclos documentados en `docs/IA.md`. **`[Act. 2] [Act. 3]` Actualment
 | `sesion.token VARCHAR(255)` insuficiente (JWT con `jti` ~250–260 chars) | `value too long for type character varying(255)` en `POST /auth/login` | Migración 018 → `TEXT` |
 | `permiso_requerido='aprobar'` en `en_analisis → en_aprobacion` (mig. 010) | `workflow.test.js` 403 para agente | Migración 017 → `'atender'` |
 | `p18` asumía BD pre-poblada (`before.servicio_n1 == after.servicio_n1`) | `Expected: 1, Received: 13` | Comparar `after1` vs `after2` entre dos imports consecutivos |
+
+## 13. Auditoría de seguridad `[Act. 6]`
+
+Resumen en `docs/SEGURIDAD.md`. Hallazgos abiertos (sin ciclo pero con parche propuesto): F1 (XSS en `public/`), F2 (`JWT_SECRET` fallback), F5 (`vincular` sin auth destino), F6 (`getCatalogValue` interpolación). Hallazgo documentado como intencional: F8 (`puede_administrar` dead flag para `rol=consulta`).
+
+**Regla del proyecto**: cada hallazgo de seguridad con severidad ≥ MEDIA debe tener un test que falle antes del parche y pase después. Sin excepciones. Los tests van en `tests/integration/cycleN_*.test.js`.

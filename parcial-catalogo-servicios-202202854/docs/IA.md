@@ -206,6 +206,42 @@ Re-verificación. 9/10 → ver Ciclo 8 → 10/10.
 
 Re-verificación. 10/10.
 
+### Ciclo 9 — Pausa sobre ticket en estado final (auditoría F7)
+
+**Objetivo.** Impedir que `POST /pausar` y `POST /reanudar` acepten tickets en estado final (`cerrado`, `cancelado`).
+
+**Ejecución.** `npm test -- tests/integration/cycle1_pausa_cerrado.test.js` → `Expected: 400, Received: 201`.
+
+**Diagnóstico.** `src/routes/pausas.js` validaba `canActOnCola` pero no `es_final`. `calcularIndicadoresTicket` descuenta pausas post-cierre de `aging_neto_min`, distorsionando P17.
+
+**Corrección.** `if (t.es_final) return 400` en ambos endpoints.
+
+**Salida.** 2/2 PASS. P17 sigue 10/10.
+
+### Ciclo 10 — Tablero accesible a `consulta` (auditoría F4)
+
+**Objetivo.** Restringir `GET /indicadores/tablero` a `administrador` + `rol_ticket='agente'`.
+
+**Ejecución.** `npm test -- tests/integration/cycle2_tablero_auth.test.js` → `Expected: 403, Received: 200`.
+
+**Diagnóstico.** El endpoint usaba solo `authMiddleware`, sin verificar rol ni `rol_ticket`.
+
+**Corrección.** Verificación explícita antes de invocar `svc.tablero`.
+
+**Salida.** 1/1 PASS.
+
+### Ciclo 11 — MIME spoofing en adjuntos (auditoría F3)
+
+**Objetivo.** Rechazar archivos cuyo contenido real no coincida con el `Content-Type` declarado.
+
+**Ejecución.** `npm test -- tests/integration/cycle3_mime_spoof.test.js` → P-C3 `Expected: 400, Received: 201`.
+
+**Diagnóstico.** `addAttachment` validaba `file.mimetype` (header multipart) sin sniff de magic bytes.
+
+**Corrección.** `sniffMagic(buf)` + `MIME_A_EXT` + validación antes de escribir a disco.
+
+**Salida.** P-C3 400 ✅, P-C3b 201 ✅ (PDF real no se rompe). P05/P15 siguen 16/16.
+
 ---
 
 ## 5. Grafos (evidencia)
@@ -239,3 +275,4 @@ Ver `tests/integration/cmdb.test.js` describe `CMDB — grafo sin ciclo` y `CMDB
 **Deuda técnica conocida**:
 - `historial_ci` append-only y dashboard de indicadores son de Fase 7 (no implementados).
 - El bootstrap de `admin` en `catalogo_test` requiere `npm run seed` con `POSTGRES_TEST_DB`, o la Pieza 1' del runbook. Añadir a `globalSetup` sería mejora futura.
+

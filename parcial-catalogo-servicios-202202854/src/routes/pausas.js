@@ -10,6 +10,9 @@ const id = (v) => parseInt(v, 10);
 router.post('/tickets/:id/pausar', authMiddleware, wrap(async (req, res) => {
   const t = await ticketRepo.findById(id(req.params.id));
   if (!t) return res.status(404).json({ message: 'Ticket no encontrado' });
+  if (t.es_final) {
+    return res.status(400).json({ message: 'No se puede pausar un ticket en estado final' });
+  }
   await colaService.canActOnCola(req.user, t.cola_id, 'atender');
   const motivo = req.body?.motivo || 'Pausa manual';
   const { rows } = await pool.query(
@@ -22,6 +25,9 @@ router.post('/tickets/:id/pausar', authMiddleware, wrap(async (req, res) => {
 router.post('/tickets/:id/reanudar', authMiddleware, wrap(async (req, res) => {
   const t = await ticketRepo.findById(id(req.params.id));
   if (!t) return res.status(404).json({ message: 'Ticket no encontrado' });
+  if (t.es_final) {
+    return res.status(400).json({ message: 'No se puede reanudar un ticket en estado final' });
+  }
   await colaService.canActOnCola(req.user, t.cola_id, 'atender');
   const { rows } = await pool.query(
     `UPDATE ticket_pausa SET fin = now()

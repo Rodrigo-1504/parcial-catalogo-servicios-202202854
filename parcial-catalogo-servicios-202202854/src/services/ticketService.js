@@ -6,6 +6,34 @@ const colaService = require('./colaService');
 const colaRepo = require('../repositories/colaRepository');
 
 const STORAGE_ROOT = process.env.STORAGE_PATH || '/app/storage';
+
+// Defensa contra MIME spoofing: sniff de magic bytes
+function sniffMagic(buf) {
+  if (!buf || buf.length < 4) return null;
+  if (buf[0] === 0x25 && buf[1] === 0x50 && buf[2] === 0x44 && buf[3] === 0x46) return 'pdf';
+  if (buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4E && buf[3] === 0x47) return 'png';
+  if (buf[0] === 0xFF && buf[1] === 0xD8) return 'jpeg';
+  if (buf[0] === 0x50 && buf[1] === 0x4B) return 'zip';
+  if (buf[0] === 0x4D && buf[1] === 0x5A) return 'exe';
+  if (buf[0] === 0xD0 && buf[1] === 0xCF) return 'ole';
+  if (buf.every(b => (b >= 0x09 && b <= 0x7E) || b === 0x0A || b === 0x0D)) return 'text';
+  return null;
+}
+
+const MIME_A_EXT = {
+  'application/pdf': ['pdf'],
+  'image/png': ['png'],
+  'image/jpeg': ['jpeg'],
+  'application/zip': ['zip'],
+  'application/x-zip-compressed': ['zip'],
+  'application/msword': ['ole'],
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document': ['zip'],
+  'application/vnd.ms-excel': ['ole'],
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': ['zip'],
+  'text/plain': ['text'],
+  'text/csv': ['text'],
+};
+
 const MAX_FILE_BYTES = 10 * 1024 * 1024;
 const ALLOWED_MIME = new Set([
   'application/pdf',
@@ -470,6 +498,12 @@ class TicketService {
     if (!file) throw new TicketServiceError(400, 'archivo requerido');
     if (file.size > MAX_FILE_BYTES) throw new TicketServiceError(400, `archivo excede ${MAX_FILE_BYTES} bytes`);
     if (!ALLOWED_MIME.has(file.mimetype)) throw new TicketServiceError(400, `tipo ${file.mimetype} no permitido`);
+    const detected = sniffMagic(file.buffer);
+    const allowed = MIME_A_EXT[file.mimetype] || [];
+    if (!detected || !allowed.includes(detected)) {
+      throw new TicketServiceError(400,
+        `Contenido real (${detected || 'desconocido'}) no coincide con tipo declarado (${file.mimetype})`);
+    }
 
     const ticket = await repo.findById(ticketId);
     if (!ticket) throw new TicketServiceError(404, 'Ticket no encontrado');

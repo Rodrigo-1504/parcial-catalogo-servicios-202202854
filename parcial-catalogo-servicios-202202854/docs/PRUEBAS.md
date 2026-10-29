@@ -40,6 +40,9 @@ docker compose exec app npm run verify      # setup + validate + test en secuenc
 | **P16** | Filtros + paginación con 5000 CIs + tiempos medidos | `npm test -- tests/integration/p16_cmdb_pagination.test.js` | 5000 CIs seed 42 | 6/6 pass | 6/6 pass | 2026-10-29 | ✅ |
 | **P17** | Indicadores con pausas + abiertos + niveles 0–4 ↔ 0–3 | `npm test -- tests/integration/indicadores.test.js` | fixtures A/B/C controlados | 10/10 pass | 10/10 pass | 2026-10-29 | ✅ |
 | **P18** | Idempotencia de setup + persistencia | `npm test -- tests/integration/p18_persistencia.test.js` | doble ejecución | 4/4 pass | 4/4 pass | 2026-10-29 | ✅ |
+| **P-C1** | Pausa/reanudación sobre ticket en estado final | `npm test -- tests/integration/cycle1_pausa_cerrado.test.js` | ticket en `cerrado` | 400 en pausar y reanudar | 2/2 pass | 2026-10-29 | ✅ |
+| **P-C2** | Tablero denegado a `rol='consulta'` sin `rol_ticket='agente'` | `npm test -- tests/integration/cycle2_tablero_auth.test.js` | usuario consulta puro | 403 en `/indicadores/tablero` | 1/1 pass | 2026-10-29 | ✅ |
+| **P-C3** | MIME spoofing: rechaza `.exe` disfrazado de PDF; acepta PDF real | `npm test -- tests/integration/cycle3_mime_spoof.test.js` | bytes PE + PDF válido | 400 / 201 | 2/2 pass | 2026-10-29 | ✅ |
 
 **Total**: 18/18 escenarios, **104/104 tests verdes** (14 suites) al 2026-10-29.
 
@@ -54,7 +57,7 @@ Entorno de la corrida:
 - PostgreSQL 16 en contenedor (`db` service)
 - `catalogo_test` con 5000 CIs (`codigo LIKE 'GEN-42-%'`)
 - Primera corrida de la sesión: 5000 CIs generados (34.5 s); `p03` reutilizó esos CIs (30.5 s)
-- Total `npm test` (14 suites): **106.963 s**
+- Total `npm test` (17 suites): **99.955 s**
 
 Ejecución:
 ```bash
@@ -88,7 +91,7 @@ docker compose exec app npm run verify
 docker compose exec app npm run verify
 ```
 
-**Resultado esperado:** ambas corridas exit 0, mismo conteo de tests (91+), sin duplicados en:
+**Resultado esperado:** ambas corridas exit 0, mismo conteo de tests (**109**), sin duplicados en:
 - `servicio_n1` (12), `servicio_n2` (46)
 - `cmdb_ci` con `codigo LIKE 'GEN-42-%'` (5000)
 - `cola` activa (7), `proceso` (7), `tipo_ticket` (6), `ticket_estado` (12)
@@ -131,7 +134,9 @@ docker compose exec db psql -U postgres -d catalogo_db -c "...misma query..."
 - **Primer run de P03/P16 puede tardar** por generación de 5000 CIs (una sola vez; luego idempotente).
 - **Jest no reinicia contenedores**: P18 verifica idempotencia de setup; el reinicio real se verifica manualmente (§Verificación manual).
 - **Umbral de 2 s en P16** es cordura, no SLA. Los tiempos reales quedan registrados arriba.
-- **`<select>` de tipos en portal** con IDs hardcodeados → pendiente Fase 10.
+- **`<select>` de tipos en portal** con IDs hardcodeados → pendiente Fase 11.
+- **Rate limiting en `/auth/login`** no implementado (requiere dependencia nueva).
+- **Sin CSP / Helmet**: mitigable resolviendo F1 (XSS en `public/`).
 - **Tiempos P16 varían entre corridas** (5–15 ms por consulta en el rango medido). Son mediciones reales de una máquina de escritorio; no son un SLA ni una promesa de performance. La tabla registra la corrida del commit taggeado.
 ```
 
@@ -151,7 +156,13 @@ docker compose exec app npm run validate
 
 # 4. Suite completa
 docker compose exec app npm test
-# Esperado: Test Suites: 14 passed, Tests: 104 passed
+# Esperado: Test Suites: 17 passed, Tests: 109 passed
+
+# 4b. Tests de auditoría (Fase 10)
+docker compose exec app npm test -- tests/integration/cycle1_pausa_cerrado.test.js
+docker compose exec app npm test -- tests/integration/cycle2_tablero_auth.test.js
+docker compose exec app npm test -- tests/integration/cycle3_mime_spoof.test.js
+# Esperado: 2/2, 1/1, 2/2
 
 # 5. Test específico de P03/P16/P18
 docker compose exec app npm test -- tests/integration/p03_cmdb_5000.test.js
@@ -187,3 +198,17 @@ test ! -f .env && echo "OK: .env no en repo" || echo "WARN: .env local presente 
 | `.env` en `.gitignore` | Verificado; sugerido `!.env.example` explícito |
 | `.env` en `.dockerignore` | Verificado; NO excluir `tests/`, `migrations/`, `scripts/`, `data/`, `public/`, `docs/`, `src/` |
 | Ejecutar dos veces da mismo resultado | `setup`, `import`, `generate:cmdb`, `seed:colas` todos idempotentes; P18 verifica idempotencia; `verify` dos veces = misma salida |
+
+## 10. Ciclos de auditoría (Fase 10)
+
+Auditoría completa en [`docs/SEGURIDAD.md`](SEGURIDAD.md). Tres hallazgos resueltos con test anti-regresión:
+
+| Ciclo | Hallazgo | Test | Antes | Después |
+|---|---|---|---|---|
+| **C1** | Pausa/reanudación aceptadas sobre ticket `cerrado` | `cycle1_pausa_cerrado.test.js` | 201 | 400 |
+| **C2** | `/indicadores/tablero` accesible a `rol='consulta'` | `cycle2_tablero_auth.test.js` | 200 | 403 |
+| **C3** | MIME spoofing en adjuntos (`.exe` disfrazado de PDF) | `cycle3_mime_spoof.test.js` | 201 | 400 |
+
+**Hallazgos abiertos con parche propuesto** (ver `docs/SEGURIDAD.md` §Hallazgos abiertos): F1 (XSS en `public/`), F2 (`JWT_SECRET` fallback), F5 (`vincular` sin auth destino), F6 (`getCatalogValue` interpolación).
+
+**Hallazgos intencionales** (documentados, sin parche): F8 (`puede_administrar` dead flag para `rol=consulta`, defensa en profundidad capa 1).

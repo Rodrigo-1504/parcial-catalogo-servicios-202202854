@@ -490,3 +490,39 @@ docker compose up --build -d \
 | `faq_articulo` | `id`, `titulo` (UNIQUE), `contenido`, `categoria`, `publicado` | AGREGADO (Fase 8, nivel 0) |
 
 **Nota de reconciliación**: `nivel_04 ∈ {0..4}` reproduce la diapositiva 11; `nivel_03 ∈ {0..3}` reproduce las diapositivas 12–13. Los niveles `2 Soporte Técnico` y `3 Ingenieros` de 0–4 colapsan a `2 Ingenieros` de 0–3; `4 Externo` ↔ `3 Proveedores`. La tabla es **decisión del proyecto**, no transcripción literal.
+
+## Tablas de Fase 7–11 `[Act. 4]`
+
+### Eventos e incidentes (migración 015)
+
+| Tabla | Columnas clave | Origen |
+|---|---|---|
+| `evento_detalle` | `ticket_id`, `clasificacion_e` (E0–E3), `evento_externo_id` (UNIQUE), `incidente_vinculado_id` | AGREGADO |
+| `incidente_detalle` | `ticket_id`, `clasificacion_i` (I0–I6), `es_seguridad`, `duracion_estimada_min`, `duracion_real_min`, `redundancia`, `prioridad_calculada`, `motivo_clasificacion` | AGREGADO |
+| `notificacion` | `ticket_id`, `destino_usuario_id`, `tipo`, `payload` (JSONB), `clave_idempotencia` (UNIQUE), `leida` | AGREGADO |
+
+### Indicadores y reconciliación (migración 016)
+
+| Tabla | Columnas clave | Origen |
+|---|---|---|
+| `ticket_pausa` | `ticket_id`, `inicio`, `fin` (NULL = abierta), `motivo` | AGREGADO |
+| `ticket.reaperturas` | INT DEFAULT 0 | AGREGADO |
+| `nivel_soporte_config` | `nivel_04`, `nombre_04`, `nivel_03`, `nombre_03`, `siguiente_escalamiento`, `descripcion` | **Decisión del proyecto** (reconcilia diap. 11 ↔ diap. 12–13 de Lección 25) |
+| `faq_articulo` | `titulo` (UNIQUE), `contenido`, `categoria`, `publicado` | AGREGADO (nivel 0) |
+
+**Nota de reconciliación**: `nivel_04 ∈ {0..4}` reproduce la diapositiva 11; `nivel_03 ∈ {0..3}` reproduce las diapositivas 12–13. Los niveles `2 Soporte Técnico` y `3 Ingenieros` de 0–4 colapsan a `2 Ingenieros` de 0–3; `4 Externo` ↔ `3 Proveedores`. La tabla es **decisión del proyecto**, no transcripción literal.
+
+### Fixes post-auditoría (migraciones 017–018)
+
+| Migración | Cambio | Bug que corrige |
+|---|---|---|
+| 017 | `UPDATE ticket_transicion SET permiso_requerido='atender'` para `en_analisis → en_aprobacion` | Migración 010 asignó `'aprobar'` (bloqueaba al agente con `puede_atender`) |
+| 018 | `ALTER TABLE sesion ALTER COLUMN token TYPE TEXT` | JWT con `jti` (~250–260 chars) excedía `VARCHAR(255)` |
+
+### Nota sobre duplicidad `012_*`
+
+Dos migraciones comparten prefijo:
+- `012_bitacora_bypass_test.sql`
+- `012_ticket_lifecycle_constraints.sql`
+
+**No es error**: `schema_migrations` registra por `version` (único); ambas se aplican en orden alfabético. Se documenta como decisión del proyecto.

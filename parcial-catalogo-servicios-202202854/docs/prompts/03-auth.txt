@@ -1,0 +1,33 @@
+=== Prompt 3 — Autenticación local ===
+
+Objetivo:
+  Login/logout, hash bcrypt con salt, roles admin/consulta, protección
+  en servidor.
+
+Contexto entregado:
+  - Requisitos de auth del enunciado
+  - Decisión de sesión persistida (tabla sesion)
+
+Restricciones:
+  - No Google/GitHub
+  - bcrypt ≥ 10 rondas
+  - Authorization: Bearer
+  - 401 genérico (sin revelar si usuario existe)
+
+Salida esperada:
+  - src/services/authService.js
+  - src/middleware/auth.js
+  - src/middleware/authorize.js
+  - scripts/createDemoAccounts.js
+
+Herramienta y modelo:  Claude (chat web)
+Fecha:                 2026-10-04
+
+Criterio de aceptación:
+  - P01, P02, P03 verdes
+  - Logout revoca sesión (marcada revocada=true en BD)
+
+Resultado real:
+  Aplicado. Corregido en Fase 9: JWT con jti (colisión de iat);
+  sesion.token VARCHAR(255) → TEXT (mig. 018).
+Commit:  ca5bf45 (fix: pendiente — Fase 9 no commiteada)

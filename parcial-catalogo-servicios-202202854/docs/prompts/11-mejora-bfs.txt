@@ -1,0 +1,36 @@
+=== Prompt 11 (iteración) — P13 con BFS en JS ===
+
+Objetivo:
+  Corregir test P13 que recupera la cadena evento→incidente→problema→cambio.
+
+Contexto entregado:
+  - Test original con WITH RECURSIVE + múltiples UNION
+  - Error real de PostgreSQL
+
+Problema observado:
+  "error: recursive reference to query 'chain' must not appear within
+   its non-recursive term"
+  PostgreSQL no acepta múltiples UNION al mismo nivel con autorreferencia.
+
+Prompt revisado:
+  "No uses WITH RECURSIVE con múltiples UNION; haz BFS en JS con Set de
+   visitados para garantizar terminación. Verifica las aristas exactas por
+   tipo_relacion (es_incidente_de, causa, soluciona)."
+
+Restricciones:
+  - Sin dependencias nuevas
+  - Mismo criterio de aceptación (cadena recuperable)
+
+Salida esperada:
+  - Reemplazo del bloque SQL por BFS en JS dentro del test
+
+Herramienta y modelo:  Claude (chat web)
+Fecha:                 2026-10-29
+
+Criterio de aceptación:
+  - P13 verde (1/1)
+  - 24/24 en eventos-incidentes.test.js
+
+Resultado real:
+  Aplicado. Salida: "✓ cadena evento→incidente→problema→cambio es recuperable".
+Commit:  9af4bfb

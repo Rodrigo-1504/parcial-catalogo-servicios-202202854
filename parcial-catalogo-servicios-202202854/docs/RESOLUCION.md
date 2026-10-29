@@ -163,3 +163,53 @@ Trabajo individual: Rodrigo, carné 202202854. Las notas de fases iniciales regi
 ## 14. Reflexión sobre errores de IA y decisiones humanas
 
 La generación inicial del CRUD no coincidía con la migración normalizada: usaba columnas de catálogo inexistentes y `updated_at`. La revisión comparó repositorio y SQL antes de asumir que el código estaba operativo. Las pruebas también revelaron la omisión de `SE.12.3` y el fallo de configuración P12 en Compose. Las decisiones humanas fueron mantener el Excel como dato, no inventar atributos, seleccionar y justificar un nombre canónico para SE.12, exigir una BD de pruebas separada y no presentar resultados/commits no ejecutados como evidencia. Los fallos iniciales se preservan en el harness para hacer auditable la corrección.
+
+
+## 15. Fase 7 — Eventos, incidentes, notificaciones
+
+- Migración 015: `evento_detalle`, `incidente_detalle`, `notificacion`.
+- 24/24 tests (`eventos-incidentes.test.js`):
+  - P11 (5 tests): E0 sin incidente; E2/E3 crean/vinculan incidente + notificación; idempotencia por `evento_externo_id`; 409 en colisión.
+  - P12 (18 tests): I0–I6 con 12 casos de borde; barrido 0..100000 sin huecos; `es_seguridad` prevalece.
+  - P13 (1 test): BFS en JS recupera evento→incidente→problema→cambio con tipos exactos.
+- **Lección aprendida**: `WITH RECURSIVE` con múltiples UNION al mismo nivel es rechazado por PostgreSQL. BFS con `Set` de visitados es la solución idiomática.
+
+## 16. Fase 8 — Frontend + indicadores
+
+- Frontend HTML+JS servido por Express (`public/`); sin build step ni framework.
+- Vistas: portal (`/`), FAQ (`/faq.html` público), consola de agentes (`/agente.html`), tablero (`/tablero.html`).
+- Indicadores: `calcularIndicadoresTicket` (función pura testeable) + `tablero` (agregador HTTP). KPIs: aging, FRA, resolución, cumplimiento, pausados, reaperturados.
+- Niveles 0–4 ↔ 0–3 reconciliados en `nivel_soporte_config` (mig. 016). 20/70/5/5 % = referencias, no cuotas.
+- 10/10 P17 tras fixes: alias `cola_objetivo_*` en `tablero()` y fixture `ticketA` con `resueltoMin=10`.
+
+## 17. Fase 9 — Scripts de validación
+
+- `package.json`: `setup`, `validate`, `test`, `verify`, `setup:demo`. Todos con exit ≠ 0 si fallan.
+- `scripts/validate.js`: 18 chequeos (migraciones, catálogos, FKs, invariantes). Exit 1 si alguno falla.
+- Base aislada `catalogo_test` con guardia `_test` en `src/config/database.js`.
+- P03 (5000 CIs idempotentes), P16 (paginación + tiempos medidos), P18 (idempotencia de setup).
+- **Fixes**: JWT collision (`jti` + `sesion.token TEXT`); `p18` comparaba before/after del primer import; `pool.end()` en `afterAll` de p03/p16/p18.
+- 104/104 tests. `verify` × 2 idempotente.
+
+## 18. Fase 10 — Auditoría de seguridad
+
+- 8 hallazgos F1–F8 (ver `docs/SEGURIDAD.md`).
+- 3 ciclos cerrados con test que falla antes y pasa después:
+  - **C1** (F7): pausa sobre ticket cerrado → 400. Test: `cycle1_pausa_cerrado.test.js`.
+  - **C2** (F4): tablero sin auth → 403 para `rol='consulta'`. Test: `cycle2_tablero_auth.test.js`.
+  - **C3** (F3): MIME spoofing → magic bytes + `MIME_A_EXT`. Test: `cycle3_mime_spoof.test.js`.
+- 109/109 tests (17 suites).
+- **Hallazgos abiertos con parche propuesto**: F1 (XSS en `public/`), F2 (`JWT_SECRET` fallback), F5 (`vincular` sin auth destino), F6 (`getCatalogValue` interpolación).
+- **Hallazgo intencional**: F8 (`puede_administrar` dead flag para `rol=consulta`, defensa en profundidad capa 1).
+
+## 19. Estado final y pendientes
+
+- **109/109 tests** verdes al 2026-10-29 (17 suites, ~100 s).
+- Migraciones 000–018 aplicadas e idempotentes.
+- `verify` × 2 → mismo resultado (criterio de aceptación Fase 9).
+- Pendientes documentados:
+  - `<select>` de tipos en `public/index.html` (IDs hardcodeados no ligados a `proceso_tipo_ticket`) — Fase 11.
+  - F1/F2/F5/F6 de la auditoría (parche y test propuestos en `docs/SEGURIDAD.md`).
+  - Rate limiting en `/auth/login` (requiere dependencia nueva).
+  - CSP/Helmet (mitigable resolviendo F1).
+- **Commit final**: `<SHA>` (a fijar tras el commit de Fase 10–11).

@@ -1,0 +1,30 @@
+=== Prompt 2 — Modelo de datos y migraciones ===
+
+Objetivo:
+  Diseñar entidades y migraciones idempotentes.
+
+Contexto entregado:
+  - Hallazgos del Prompt 1
+  - Restricciones: FK, UNIQUE, CHECK, baja lógica
+  - Borrador de AGENTS.md
+
+Restricciones:
+  - PostgreSQL 16
+  - Migraciones numeradas NNN_*.sql, idempotentes por schema_migrations
+  - Sin borrado físico
+
+Salida esperada:
+  - migrations/000_init.sql ... 003_trazabilidad.sql
+  - Diccionario de datos en docs/MODELO.md
+
+Herramienta y modelo:  Claude (chat web)
+Fecha:                 2026-10-04
+
+Criterio de aceptación:
+  - npm run migrate sin error
+  - schema_migrations registra 4 versiones
+  - Jerarquía org (empresa→usuario) + catálogo + trazabilidad
+
+Resultado real:
+  Aplicado.
+Commit:  ca5bf45

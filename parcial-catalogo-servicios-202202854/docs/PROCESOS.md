@@ -587,3 +587,78 @@ Mismos indicadores por cada grupo. Los grupos sin datos devuelven `null` (no `0`
 **Decisión del proyecto:** los niveles `2 Soporte Técnico` y `3 Ingenieros` de la diapositiva 11 se agrupan en el nivel `2 Ingenieros` de las diapositivas 12–13, porque en la práctica la diferencia es de especialización, no de nivel de atención. El nivel `4 Externo` mapea a `3 Proveedores`.
 
 **Los porcentajes 20 % / 70 % / 5 % / 5 %** de la diapositiva 11 son **referencias del material**, no cuotas que el sistema deba forzar. El sistema no impone distribución de tickets por nivel.
+
+## Eventos E0–E3 (Lección 25, diapositiva 15)
+
+| Categoría | Descripción | Respuesta |
+|---|---|---|
+| **E0** | Evento programado | Solo registro, sin incidente ni notificación |
+| **E1** | No programado sin impacto en capacidad, disponibilidad o rendimiento | Sin respuesta operativa; se conserva registro de evaluación |
+| **E2** | No programado con impacto al servicio | Crear o vincular incidente + notificación interna |
+| **E3** | No programado con impacto en seguridad de la información | Crear o vincular incidente + notificación interna |
+
+**Idempotencia**: por `evento_externo_id` (UNIQUE) y `notificacion.clave_idempotencia` (UNIQUE). Reprocesar el mismo payload es no-op; distinto `ticket_id` con mismo `evento_externo_id` → 409.
+
+## Incidentes I0–I6 — ⚠️ DECISIÓN DEL PROYECTO
+
+La diapositiva 16 presenta rótulos temporales que **se solapan** ("3h" ⊆ "8h") y dejan **huecos** (entre "1 semana" y "1 mes"). La siguiente regla es **decisión del proyecto**, implementada en `src/services/duracionRules.js` y probada en P12 (18 tests, barrido 0..100000 sin huecos).
+
+| Condición | Categoría |
+|---|---|
+| `es_seguridad = true` | **I6** (sin importar duración) |
+| `interrupcion = 'ninguna'` o `duracion = 0` | **I0** |
+| `0 < duracion <= 180 min` (≤ 3h) | **I1** |
+| `180 < duracion <= 480 min` (≤ 8h) | **I2** |
+| `480 < duracion <= 2880 min` (≤ 2 días) | **I3** |
+| `2880 < duracion <= 10080 min` (≤ 1 semana) | **I4** |
+| `duracion > 10080 min` | **I5** (incluye hueco 1sem–1mes) |
+| `duracion = null / undefined` | **rechazo 400** (cliente debe elegir manualmente) |
+
+**Casos de borde** (límite superior pertenece a la categoría): 0→I0, 180→I1, 181→I2, 480→I2, 481→I3, 2880→I3, 2881→I4, 10080→I4, 10081→I5.
+
+**I6 prevalece por seguridad, no por duración.** Cualquier duración con `es_seguridad=true` → I6.
+
+**Las duraciones NO son SLA.** La clasificación I0–I6 mide impacto; un objetivo de resolución, si existe, se configura en `cola.objetivo_resolucion_min` (mig. 005) y es independiente.
+
+## Reconciliación de niveles de soporte
+
+| Nivel 0–4 (diap. 11) | Nombre | Nivel 0–3 (diap. 12–13) | Nombre | Siguiente escalamiento |
+|---|---|---|---|---|
+| 0 | Autoservicio | 0 | Autoservicio | 1 |
+| 1 | Help Desk | 1 | Help Desk | 2 |
+| 2 | Soporte Técnico | 2 | Ingenieros | 3 |
+| 3 | Ingenieros | 2 | Ingenieros | 4 |
+| 4 | Externo | 3 | Proveedores | — |
+
+**Los porcentajes 20/70/5/5 de la diapositiva 11 son referencias, no cuotas** que el sistema deba forzar.
+
+## Indicadores de atención
+
+### Fórmulas (minutos, redondeadas al entero)
+
+| Indicador | Fórmula | Aplica a |
+|---|---|---|
+| Aging | `(cierre ∨ now) − creación − Σ pausas` | Todos |
+| FRA (tiempo primera atención) | `first_attn − creación − Σ pausas antes de first_attn` | Con `first_attn` |
+| Resolución | `resolution − creación − Σ pausas` | Con `resolution` |
+| Cumple FRA | `FRA_neto ≤ objetivo_FRA` | Con `first_attn` y objetivo |
+| Cumple resolución | `Res_neta ≤ objetivo_res` | Con `resolution` y objetivo |
+
+**Tiempo calendario 24×7**, sin descuento de fines de semana ni feriados. Justificación: Lección 25 no especifica horario hábil; los incidentes críticos tienen guardia 24×7. Migrable a "hábil" con tabla `feriado` sin cambiar las fórmulas.
+
+### Casos especiales
+
+- **Tickets abiertos**: FRA y Resolución quedan `null`; no cuentan en porcentajes de cumplimiento. Aging se calcula con `now` como extremo superior.
+- **Pausa cerrada** (`fin NOT NULL`): descuenta de Aging y Resolución siempre; de FRA solo si `fin ≤ first_attn`.
+- **Pausa abierta** (`fin NULL`): descuenta del Aging de abiertos (crece en tiempo real). No descuenta Resolución. El ticket aparece en `tickets_pausados`.
+- **Reapertura**: resetea `fecha_resolucion`, `fecha_cierre`, `resolucion`; incrementa `reaperturas`; vuelve a contar como abierto; Aging se recalcula desde `fecha_creacion` original.
+
+### Agregados del tablero
+
+- `fra_promedio_min`: promedio sobre **resueltos** (no abiertos).
+- `resolucion_promedio_min`: promedio sobre **resueltos**.
+- `cumplimiento_fra_pct`: `(cumple_fra=true / resueltos con cumple_fra≠null) × 100`.
+- `cumplimiento_resolucion_pct`: ídem.
+- `tickets_pausados`: tickets con `pausa_abierta_min > 0`.
+- `tickets_reaperturados`: tickets con `reaperturas > 0`.
+- Grupos sin datos → `null`, no `0`.

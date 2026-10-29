@@ -1,0 +1,31 @@
+=== Prompt 7 — Motor de flujos y 7 procesos ===
+
+Objetivo:
+  Motor configurable, transiciones por proceso, aprobaciones, mapeo slide 14.
+
+Contexto entregado:
+  - 7 procesos del enunciado
+  - Tipos de ticket de Service Desk.pptx.pdf slide 14
+  - Reglas duras: cambio no ejecuta sin aprobación; autoaprobación prohibida
+
+Restricciones:
+  - Transición inválida → 4xx sin cambio de estado
+  - ticket.detalle (JSONB) para campos por proceso (sin 7 tablas)
+  - Validaciones declarativas en tabla (no hardcoded)
+
+Salida esperada:
+  - src/services/workflowService.js
+  - migrations/013_workflow_engine.sql
+  - migrations/014_workflow_seeds.sql
+
+Herramienta y modelo:  Claude (chat web)
+Fecha:                 2026-10-28
+
+Criterio de aceptación:
+  - P09 (7 tests), P10 (7 tests) verdes
+  - 14/14 tests
+
+Resultado real:
+  Aplicado tras mig. 017 (permiso_requerido='atender' para
+  en_analisis → en_aprobacion; mig. 010 tenía 'aprobar' por error).
+Commit:  4481db9 (fix: pendiente — mig. 017)

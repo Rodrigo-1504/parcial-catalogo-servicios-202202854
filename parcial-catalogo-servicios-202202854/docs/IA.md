@@ -6,27 +6,22 @@ Este documento consolida las cuatro prácticas de ingeniería con IA exigidas po
 
 ## 1. Prompt Engineering
 
-Prompts conservados en [`docs/prompts/PROMPTS.md`](prompts/PROMPTS.md) y sus `.txt`. Cada uno registra: objetivo, contexto suministrado, instrucciones, restricciones, salida esperada, criterio de aceptación, herramienta/modelo y fecha.
+12 prompts documentados en archivos individuales bajo [`docs/prompts/`](prompts/):
 
-Se conservan **5 prompts del parcial base** (análisis Excel, modelo, auth, importación, pruebas) y se documentan **8 prompts nuevos** para las fases 4–6:
+- [`docs/prompts/README.md`](prompts/README.md) — índice y mapeo prompt ↔ commit
+- `01-analisis-excel.txt` a `10-auditoria-seguridad.txt` — un archivo por prompt
+- `11-mejora-p13-bfs.txt` y `12-mejora-fixtures-admin.txt` — iteraciones con comparación inicial→problema→revisado→resultado
 
-| # | Objetivo | Fase |
-|---|---|---|
-| 6 | Diseñar migraciones 004–011 (catálogos, colas, CMDB, tickets, bitácora, seed, transiciones) | F4 |
-| 7 | Implementar `colaRepository` + `colaService` con 5 flags y 3 capas | F4 |
-| 8 | Implementar "tomar siguiente" con `FOR UPDATE SKIP LOCKED` | F4 |
-| 9 | Implementar motor de flujos con validaciones declarativas (JSONB) | F6 |
-| 10 | Resolver ciclos en `cmdb_clasificacion` con trigger + servicio | F4-CMDB |
-| 11 | Implementar IDOR en adjuntos (`storage` + path sanitizado) | F5 |
-| 12 | Autoaprobación prohibida con trigger + servicio | F6 |
-| 13 | Diagnosticar y corregir los 4 bugs de Fases 4–6 | F6-cierre |
+**Formato uniforme** por archivo: objetivo, contexto, restricciones, salida esperada, herramienta+modelo, fecha, criterio de aceptación, resultado real, commit.
 
-**Iteraciones comparadas** (prompt inicial → problema → prompt revisado → resultado):
-
-- **Iteración 1 (motor de flujos).** Inicial: "implementa transiciones para 7 procesos". Problema: el modelo generaba 7 tablas casi idénticas. Revisado: "usa una tabla `ticket_transicion` + JSONB `validaciones`; las reglas deben vivir en datos, no en código". Resultado: 1 tabla reutilizable, 15 filas de transición por proceso con validaciones declarativas; los 7 procesos pasan P09.
-- **Iteración 2 (idempotencia).** Inicial: "crea endpoint para permisos". Problema: `500 duplicate key` al reintentar. Revisado: "detecta permiso existente por target y haz UPDATE de flags; mismo input = mismo estado". Resultado: `POST` idempotente (201 nuevo, 200 existente); P06–P08 sin regresión.
-
-**Herramienta/modelo:** asistente IA en chat; versiones exactas no constan en las notas.
+**Cobertura** (ver `docs/prompts/README.md`):
+- Análisis de datos (Prompt 1)
+- Modelo y migraciones (Prompt 2)
+- Auth (Prompt 3), Importador (Prompt 4), CRUD catálogo (Prompt 5)
+- Colas/permisos (Prompt 6), Workflow 7 procesos (Prompt 7)
+- Eventos/incidentes (Prompt 8), Frontend/indicadores (Prompt 9)
+- Auditoría de seguridad (Prompt 10)
+- Iteraciones: BFS en P13 (11), fixtures autocontenidos (12)
 
 ---
 
@@ -276,3 +271,9 @@ Ver `tests/integration/cmdb.test.js` describe `CMDB — grafo sin ciclo` y `CMDB
 - `historial_ci` append-only y dashboard de indicadores son de Fase 7 (no implementados).
 - El bootstrap de `admin` en `catalogo_test` requiere `npm run seed` con `POSTGRES_TEST_DB`, o la Pieza 1' del runbook. Añadir a `globalSetup` sería mejora futura.
 
+## 7. Iteraciones de prompts (comparaciones)
+
+| # | Inicial | Problema | Revisado | Resultado | Commit |
+|---|---|---|---|---|---|
+| 11 | WITH RECURSIVE con múltiples UNION | PostgreSQL rechaza autorreferencia | BFS con Set en JS | P13 verde | `9af4bfb` |
+| 12 | beforeAll sin ensureAdmin | 401 admin no existe en catalogo_test | ensureAdmin idempotente | 24/24 | `9af4bfb` |

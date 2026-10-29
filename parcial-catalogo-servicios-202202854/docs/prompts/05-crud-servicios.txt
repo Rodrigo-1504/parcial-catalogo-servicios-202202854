@@ -1,0 +1,29 @@
+=== Prompt 5 — CRUD de catálogo ===
+
+Objetivo:
+  CRUD N1/N2, filtros combinables, paginación, validación mín ≤ máx.
+
+Contexto entregado:
+  - Schemas de catálogo
+  - Endpoints esperados (docs/API_CATALOGO.md)
+  - P09-P11 base
+
+Restricciones:
+  - Validación en servidor
+  - Ausente ≠ 0 (min/max NULL, no 0)
+  - usuario_responsable.puesto.seccion_id = servicio.seccion_responsable_id
+
+Salida esperada:
+  - src/services/servicioService.js
+  - src/routes/servicios.js
+
+Herramienta y modelo:  GitHub Copilot (VS Code)
+Fecha:                 2026-10-04
+
+Criterio de aceptación:
+  - P09, P10, P11 verdes
+  - 12/12 tests base pasan
+
+Resultado real:
+  Aplicado.
+Commit:  ca5bf45

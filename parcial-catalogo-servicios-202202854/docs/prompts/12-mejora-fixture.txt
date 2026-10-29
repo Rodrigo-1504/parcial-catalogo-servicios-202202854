@@ -1,0 +1,36 @@
+=== Prompt 12 (iteración) — Fixtures autocontenidos ===
+
+Objetivo:
+  Hacer que eventos-incidentes.test.js pase sin depender de `npm run seed`.
+
+Contexto entregado:
+  - Test con `beforeAll` que hacía SELECT id FROM puesto LIMIT 1
+  - Error real bajo Jest: "Fixtures rotos: admin no existe en catalogo_test"
+
+Problema observado:
+  Bajo Jest, POSTGRES_TEST_DB=catalogo_test. `npm run seed` siembra en
+  catalogo_db, no en catalogo_test. El test dependía de un estado externo
+  no reproducible en clon limpio.
+
+Prompt revisado:
+  "El beforeAll debe crear empresa → area → departamento → seccion → puesto
+   → admin idempotentemente si no existen. No depender de npm run seed externo."
+
+Restricciones:
+  - Idempotente (ON CONFLICT DO NOTHING / checks previos)
+  - No tocar package.json
+  - Reutilizar patrón ensurePuesto() de workflow.test.js
+
+Salida esperada:
+  - ensureAdmin(), ensurePuesto(), ensureServicioN2() en el test
+
+Herramienta y modelo:  Claude (chat web)
+Fecha:                 2026-10-29
+
+Criterio de aceptación:
+  - eventos-incidentes.test.js 24/24 desde clon limpio sin seed externo
+  - Sin warning "Jest did not exit" (pool.end en afterAll)
+
+Resultado real:
+  Aplicado. 24/24 tras ensureAdmin.
+Commit:  9af4bfb

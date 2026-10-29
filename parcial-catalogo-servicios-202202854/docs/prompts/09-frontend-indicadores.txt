@@ -1,0 +1,32 @@
+=== Prompt 9 — Frontend HTML+JS sin framework ===
+
+Objetivo:
+  Portal, FAQ, consola de agentes, tablero; sin build step ni framework.
+
+Contexto entregado:
+  - Endpoints existentes (auth, tickets, colas, indicadores, faq)
+  - express.static en src/index.js
+
+Restricciones:
+  - No React/Vue (justificación: zero build, catedrático audita directo)
+  - Token Bearer en localStorage
+  - KPI fórmulas documentadas en docs/PROCESOS.md
+
+Salida esperada:
+  - public/index.html, faq.html, agente.html, tablero.html
+  - public/app.js, public/styles.css
+  - src/services/indicadorService.js (calcularIndicadoresTicket pura + tablero)
+  - migrations/016_indicadores.sql (ticket_pausa, reaperturas, nivel_soporte_config, faq_articulo)
+
+Herramienta y modelo:  Claude (chat web)
+Fecha:                 2026-10-29
+
+Criterio de aceptación:
+  - P17 (10 tests) verdes
+  - Tiempos de P16 medidos sin inventar
+  - Niveles 0-4 ↔ 0-3 reconciliados
+
+Resultado real:
+  Aplicado tras 2 fixes: alias cola_objetivo_* en tablero();
+  fixture ticketA con resueltoMin=10.
+Commit:  b675241

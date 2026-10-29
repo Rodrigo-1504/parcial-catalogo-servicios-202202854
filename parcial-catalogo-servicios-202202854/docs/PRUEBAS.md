@@ -212,3 +212,10 @@ Auditoría completa en [`docs/SEGURIDAD.md`](SEGURIDAD.md). Tres hallazgos resue
 **Hallazgos abiertos con parche propuesto** (ver `docs/SEGURIDAD.md` §Hallazgos abiertos): F1 (XSS en `public/`), F2 (`JWT_SECRET` fallback), F5 (`vincular` sin auth destino), F6 (`getCatalogValue` interpolación).
 
 **Hallazgos intencionales** (documentados, sin parche): F8 (`puede_administrar` dead flag para `rol=consulta`, defensa en profundidad capa 1).
+
+# PRUEBAS.md — Matriz P01–P18 y resultados reales
+
+**Fecha:** 2026-10-29 · **Commit:** `<SHA>` · **Rama:** main
+**Estado:** **17 suites, 109/109 tests verdes** (Fase 10 cerrada)
+**Entorno:** Inspiron 15 5510 · Linux · Docker Compose v2 · Node 20-alpine · PostgreSQL 16 (contenedor)
+**Base de test:** `catalogo_test` (aislada, guardia `_test` en `src/config/database`)

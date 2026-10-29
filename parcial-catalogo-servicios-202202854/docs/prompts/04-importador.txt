@@ -1,0 +1,33 @@
+=== Prompt 4 — Importador repetible ===
+
+Objetivo:
+  Procesar CatalogoServicios.xlsx sin duplicar; 12 N1 + 46 N2; trazabilidad.
+
+Contexto entregado:
+  - Hallazgos del Prompt 1
+  - Reglas de AGENTS.md §5
+  - Schemas de catálogo
+
+Restricciones:
+  - Conservar originales
+  - Resumen creados/actualizados/omitidos/observados
+  - Idempotencia: segunda corrida sin duplicados
+
+Salida esperada:
+  - src/services/importService.js
+  - src/cli/importCatalog.js
+  - docs/IMPORT_REPORT.md (generado)
+
+Herramienta y modelo:  Claude (chat web)
+Fecha:                 2026-10-04
+
+Criterio de aceptación:
+  - 1ª corrida: "12 creados / 46 creados"
+  - 2ª corrida: "0 creados / 58 omitidos/actualizados"
+  - SE.12 resuelto a "Suministrar Analitica"
+  - Filas 99-101 con estado 'en_revision'
+
+Resultado real:
+  Aplicado con corrección de fila 101 (45 → 46 N2; SE.12.3 con N1
+  inferido del prefijo del código, no de celda combinada).
+Commit:  ca5bf45

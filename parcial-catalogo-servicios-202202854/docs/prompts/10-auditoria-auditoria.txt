@@ -1,0 +1,31 @@
+=== Prompt 10 — Auditoría de seguridad ===
+
+Objetivo:
+  Identificar XSS, IDOR, MIME spoofing, JWT fallback, tablero sin auth.
+  Cada hallazgo ≥ MEDIA con test que FALLA antes del parche y PASA después.
+
+Contexto entregado:
+  - src/ completo
+  - Regla del proyecto: test antes/después obligatorio
+
+Restricciones:
+  - No inventar hallazgos
+  - Parche + test anti-regresión por hallazgo cerrado
+  - Los hallazgos abiertos se documentan con parche propuesto
+
+Salida esperada:
+  - docs/SEGURIDAD.md con F1-F8
+  - 3 ciclos cerrados: C1 (pausa cerrado), C2 (tablero auth), C3 (MIME spoofing)
+  - tests/integration/cycle{1,2,3}_*.test.js
+
+Herramienta y modelo:  Claude (chat web)
+Fecha:                 2026-10-29
+
+Criterio de aceptación:
+  - P-C1 (2 tests), P-C2 (1 test), P-C3 (2 tests) verdes
+  - 109/109 tests (14 suites → 17 suites)
+
+Resultado real:
+  Aplicado. Parches en src/routes/pausas.js, src/routes/indicadores.js,
+  src/services/ticketService.js.
+Commit:  PENDIENTE (no aparece en git log --all)

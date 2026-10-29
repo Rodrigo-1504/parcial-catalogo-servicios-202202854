@@ -1,0 +1,32 @@
+=== Prompt 6 — Colas, permisos y concurrencia ===
+
+Objetivo:
+  CRUD colas, permisos en 3 capas, "tomar siguiente" y "asignar" atómicos.
+
+Contexto entregado:
+  - P06/P07/P08
+  - Política mixta (manual + automática)
+  - Regla: "rol=consulta no gana escritura por cola"
+
+Restricciones:
+  - Un proceso por cola
+  - Concurrencia: UPDATE ... WHERE responsable IS NULL RETURNING
+                o FOR UPDATE SKIP LOCKED
+  - Precedencia de permisos: usuario > rol_ticket > rol base
+
+Salida esperada:
+  - src/services/colaService.js
+  - src/repositories/colaRepository.js
+  - migrations/011_cola_permiso_rol_ticket.sql
+
+Herramienta y modelo:  Claude (chat web)
+Fecha:                 2026-10-28
+
+Criterio de aceptación:
+  - P06 (4 tests), P07 (2 tests), P08 (3 tests) verdes
+  - 9/9 tests
+
+Resultado real:
+  Aplicado tras fix preferredRolTicket (rol_ticket priorizado
+  según acción) y findPermisoByTarget (POST idempotente).
+Commit:  3941c30

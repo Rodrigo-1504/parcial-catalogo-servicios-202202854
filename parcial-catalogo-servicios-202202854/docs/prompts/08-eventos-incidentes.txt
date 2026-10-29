@@ -1,0 +1,31 @@
+=== Prompt 8 — Eventos E0-E3 e incidentes I0-I6 ===
+
+Objetivo:
+  E0-E3 con idempotencia y notificación interna; I0-I6 con regla
+  complementaria documentada como decisión del proyecto.
+
+Contexto entregado:
+  - Lección 25 slides 15-16
+  - Huecos explícitos del slide (solapes y vacíos)
+
+Restricciones:
+  - I6 prevalece por seguridad (es_seguridad=true), no por duración
+  - Duraciones disjuntas: casos de borde 3h/8h/2d/1sem/1mes
+  - E2/E3 crean/vincular incidente sin duplicar
+  - Duraciones NO son SLA
+
+Salida esperada:
+  - src/services/eventoService.js, incidenteService.js, duracionRules.js
+  - migrations/015_eventos_incidentes_notificaciones.sql
+  - Documentación de la regla en docs/PROCESOS.md
+
+Herramienta y modelo:  Claude (chat web)
+Fecha:                 2026-10-29
+
+Criterio de aceptación:
+  - P11 (5 tests), P12 (18 tests), P13 (1 test) verdes
+  - 24/24 tests
+
+Resultado real:
+  Aplicado tras 2 iteraciones (ver Prompts 11 y 12).
+Commit:  9af4bfb
